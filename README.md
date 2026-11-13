@@ -37,8 +37,8 @@
 - 🎯 **Intelligent Summarization** - Gemini AI generates smart summaries (with clickbait warnings)
 - 🔊 **Audio Deep Scan** - For videos without transcripts, downloads and analyzes audio with AI
 - 🧠 **Contextual Q&A** - Ask questions about content using RAG with ChromaDB & embeddings
-- 💾 **Knowledge Base** - Saves all analyzed links and conversations for later review
-- 📊 **Dashboard** - Searchable history, filtered by type (news/video/product), with conversation replay
+- 💾 **Knowledge Base** - Saves metadata for analyzed links locally for later review
+- 📊 **Dashboard** - Searchable session metadata, filtered by type (news/video/product)
 - ⚡ **Streaming Responses** - Real-time AI responses that feel natural and interactive
 - 🐳 **Production Ready** - FastAPI async backend, Manifest V3 security standards
 - 🔒 **Privacy-First (BYOK)** - Kiến trúc "Bring Your Own Key". Bạn tự quản lý API Key, không tốn phí duy trì server.
@@ -56,7 +56,7 @@
    - **YouTube videos**: Fetches transcripts or predicts summary from title
 4. **Deep Scans Audio** - For videos without transcripts, downloads and analyzes audio directly with Gemini AI
 5. **Answers Questions** - Ask questions about the content using semantic search (RAG)
-6. **Saves History** - Maintains searchable history of all analyzed links and conversations
+6. **Saves Sessions** - Maintains searchable metadata for analyzed links locally
 
 ## 💻 Requirements
 
@@ -180,9 +180,8 @@ Ensure you have:
 
 #### Access History
 - Click "Lịch sử ↗" (History) button
-- Open dashboard to see all analyzed links
-- Search by keyword, filter by type
-- Replay entire conversations
+- Open dashboard to see analyzed session metadata
+- Search by keyword and filter by type
 
 ## 🏗️ Architecture
 

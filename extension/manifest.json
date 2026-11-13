@@ -12,12 +12,29 @@
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
-      "js": ["src/config.js", "src/utils.js", "src/api.js", "src/ui.js", "src/content.js"],
+      "js": [
+        "src/config.js",
+        "src/utils.js",
+        "src/services/backend_service.js",
+        "src/services/page_service.js",
+        "src/services/shop_service.js",
+        "src/services/deepscan_service.js",
+        "src/services/storage_service.js",
+        "src/services/rag_service.js",
+        "src/views/popup_view.js",
+        "src/views/result_view.js",
+        "src/controllers/analysis_controller.js",
+        "src/controllers/interaction_controller.js"
+      ],
       "css": ["style.css"]
     }
   ],
   "background": {
     "service_worker": "background.js"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
   },
   "action": {
     "default_title": "HoverAI - Alt + Hover for insights"

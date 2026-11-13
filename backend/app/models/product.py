@@ -1,10 +1,12 @@
 from pydantic import BaseModel, Field, HttpUrl
 from typing import Optional
 
+from app.config import settings
+
 class ProductExtractionRequest(BaseModel):
     url: HttpUrl
-    html: Optional[str] = Field(default=None, max_length=5 * 1024 * 1024)
-    gemini_api_key: Optional[str] = Field(default=None, max_length=200)
+    html: Optional[str] = Field(default=None, max_length=settings.extraction.max_html_bytes)
+    gemini_api_key: Optional[str] = Field(default=None, max_length=settings.extraction.api_key_max_chars)
 
 class ProductExtractionResponse(BaseModel):
     """FR3.2: kết quả trích xuất sản phẩm với các trường chuyên biệt."""

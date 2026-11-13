@@ -1,13 +1,15 @@
 from pydantic import BaseModel, Field, HttpUrl
 from typing import Optional
 
+from app.config import settings
+
 class VideoMetadataRequest(BaseModel):
     url: HttpUrl
-    title: str = Field(default="", max_length=500)
-    description: str = Field(default="", max_length=5000)
-    channel: str = Field(default="", max_length=200)
-    platform: str = Field(default="video", max_length=50)  # FR3.4: nền tảng video (youtube, tiktok...)
-    gemini_api_key: Optional[str] = Field(default=None, max_length=200)
+    title: str = Field(default="", max_length=settings.extraction.page_title_max_chars)
+    description: str = Field(default="", max_length=settings.extraction.video_description_input_max_chars)
+    channel: str = Field(default="", max_length=settings.extraction.channel_max_chars)
+    platform: str = Field(default="video", max_length=settings.extraction.platform_max_chars)
+    gemini_api_key: Optional[str] = Field(default=None, max_length=settings.extraction.api_key_max_chars)
 
 class VideoMetadataResponse(BaseModel):
     """FR3.4: kết quả tóm tắt dự đoán với cảnh báo clickbait."""
@@ -18,8 +20,8 @@ class VideoMetadataResponse(BaseModel):
 
 class DeepScanRequest(BaseModel):
     url: HttpUrl
-    gemini_api_key: Optional[str] = Field(default=None, max_length=200)
-    yt_cookie_header: Optional[str] = Field(default=None, max_length=20000)  # Cookie string từ extension
+    gemini_api_key: Optional[str] = Field(default=None, max_length=settings.extraction.api_key_max_chars)
+    yt_cookie_header: Optional[str] = Field(default=None, max_length=settings.deepscan.cookie_header_max_chars)
 
 class DeepScanResponse(BaseModel):
     url: str

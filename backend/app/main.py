@@ -13,22 +13,15 @@ from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, HttpUrl
 from typing import Optional, Any
+from app.config import settings
 from app.models.core import BaseResponse, HealthResponse, URLRequest
 from app.routes import security
 from app.routes import content
 from app.routes import deepscan
-
-class Settings:
-    """Module 2: Đọc cấu hình backend từ biến môi trường."""
-    SAFE_BROWSING_API_KEY: str = os.getenv("SAFE_BROWSING_API_KEY", "")
-    DEBUG: bool = os.getenv("DEBUG", "False").lower() == "true"
-    HOST: str = os.getenv("HOST", "127.0.0.1")
-    PORT: int = int(os.getenv("PORT", "8000"))
-
-settings = Settings()
+from app.routes import rag
 
 logging.basicConfig(
-    level=logging.INFO if not settings.DEBUG else logging.DEBUG,
+    level=logging.INFO if not settings.debug else logging.DEBUG,
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 )
 logger = logging.getLogger("SmartWebAI")
@@ -65,7 +58,7 @@ async def global_exception_handler(request: Request, exc: Exception):
     logger.error(f"Lỗi hệ thống: {str(exc)}")
     return JSONResponse(
         status_code=500,
-        content={"success": False, "error": "Internal Server Error", "details": str(exc) if settings.DEBUG else None}
+        content={"success": False, "error": "Internal Server Error", "details": str(exc) if settings.debug else None}
     )
 
 @app.exception_handler(RequestValidationError)
@@ -79,6 +72,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 app.include_router(security.router)
 app.include_router(content.router)
 app.include_router(deepscan.router)  # FR3.5
+app.include_router(rag.router)  # FR4.1 / FR4.2
 
 @app.get("/", response_model=BaseResponse)
 async def health_check():
@@ -90,14 +84,14 @@ async def api_health():
         "status": "healthy",
         "service": "Smart Web AI Assistant API",
         "version": "1.0.0",
-        "environment": "development" if settings.DEBUG else "production"
+        "environment": "development" if settings.debug else "production"
     }
 
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(
         "main:app",
-        host=settings.HOST,
-        port=settings.PORT,
-        reload=settings.DEBUG
+        host=settings.host,
+        port=settings.port,
+        reload=settings.debug
     )

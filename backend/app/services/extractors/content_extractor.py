@@ -1,6 +1,5 @@
 import asyncio
 from typing import Any, Dict, Optional
-import aiohttp
 import trafilatura
 from bs4 import BeautifulSoup
 from trafilatura import extract_metadata
@@ -10,20 +9,12 @@ try:
 except ImportError:
     Article = None
 
-from app.services.extractors.jina_reader import (
+from app.config import settings
+from app.gateway.page_gateway import fetch_html
+from app.gateway.reader_gateway import (
     JINA_TIMEOUT_ARTICLE,
     fetch_jina_markdown,
     parse_title_from_markdown,
-)
-
-# Module 3, FR3.1: tải và trích xuất nội dung bài viết từ HTML công khai
-# hoặc DOM đã render do extension gửi lên.
-MAX_HTML_BYTES = 5 * 1024 * 1024
-FETCH_TIMEOUT_SECONDS = 10
-USER_AGENT = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-    "AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Chrome/131.0.0.0 Safari/537.36"
 )
 
 class ContentExtractionError(Exception):
@@ -72,37 +63,30 @@ def _is_low_quality_content(text: str, html: str) -> bool:
 
 async def _fetch_html(url: str) -> str:
     """FR3.1: tải HTML, giới hạn kích thước và retry response rỗng/challenge."""
-    timeout = aiohttp.ClientTimeout(total=FETCH_TIMEOUT_SECONDS)
-    headers = {
-        "User-Agent": USER_AGENT,
-        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
-        "Accept-Language": "vi,en-US;q=0.9,en;q=0.8",
-    }
+    max_html = settings.extraction.max_html_bytes
     for attempt in range(3):
-        try:
-            async with aiohttp.ClientSession(timeout=timeout, headers=headers) as session:
-                async with session.get(url, allow_redirects=True) as response:
-                    if response.status >= 400:
-                        raise ContentExtractionError(f"SOURCE_HTTP_{response.status}")
-                    content_type = response.headers.get("Content-Type", "")
-                    if content_type and "html" not in content_type.lower():
-                        raise ContentExtractionError("SOURCE_NOT_HTML")
-                    body = await response.content.read(MAX_HTML_BYTES + 1)
-                    if len(body) > MAX_HTML_BYTES:
-                        raise ContentExtractionError("SOURCE_TOO_LARGE")
-                    html = body.decode(response.charset or "utf-8", errors="replace")
-                    if _is_bot_challenge(html) or _is_empty_document(html):
-                        if attempt < 2:
-                            await asyncio.sleep(0.5)
-                            continue
-                        if _is_bot_challenge(html):
-                            raise ContentExtractionError("SOURCE_BOT_CHALLENGE")
-                        raise ContentExtractionError("SOURCE_CONTENT_EMPTY")
-                    return html
-        except asyncio.TimeoutError as exc:
-            raise ContentExtractionError("SOURCE_TIMEOUT") from exc
-        except aiohttp.ClientError as exc:
-            raise ContentExtractionError("SOURCE_UNAVAILABLE") from exc
+        result = await fetch_html(
+            url,
+            max_bytes=max_html,
+            timeout_seconds=settings.extraction.fetch_timeout_seconds,
+        )
+        if result.error:
+            raise ContentExtractionError(result.error)
+        if result.status_code >= 400:
+            raise ContentExtractionError(f"SOURCE_HTTP_{result.status_code}")
+        if result.content_type and "html" not in result.content_type.lower():
+            raise ContentExtractionError("SOURCE_NOT_HTML")
+        if len(result.body) > max_html:
+            raise ContentExtractionError("SOURCE_TOO_LARGE")
+        html = result.body.decode(result.charset or "utf-8", errors="replace")
+        if _is_bot_challenge(html) or _is_empty_document(html):
+            if attempt < 2:
+                await asyncio.sleep(0.5)
+                continue
+            if _is_bot_challenge(html):
+                raise ContentExtractionError("SOURCE_BOT_CHALLENGE")
+            raise ContentExtractionError("SOURCE_CONTENT_EMPTY")
+        return html
 
     raise ContentExtractionError("SOURCE_BOT_CHALLENGE")
 
@@ -207,7 +191,7 @@ async def extract_article_content_from_html(
     """FR3.1: luồng ưu tiên cho extension với HTML đã được trình duyệt render."""
     if not html.strip():
         raise ContentExtractionError("HTML_EMPTY")
-    if len(html.encode("utf-8")) > MAX_HTML_BYTES:
+    if len(html.encode("utf-8")) > settings.extraction.max_html_bytes:
         raise ContentExtractionError("HTML_TOO_LARGE")
     if _is_bot_challenge(html):
         raise ContentExtractionError("SOURCE_BOT_CHALLENGE")

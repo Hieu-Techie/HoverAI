@@ -8,12 +8,11 @@ from fastapi import APIRouter, HTTPException
 from app.models.video import DeepScanRequest, DeepScanResponse
 from typing import Optional
 
+from app.config import settings
 from app.services.extractors.audio_extractor import download_video_audio, cleanup_audio_tmpdir
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
-
-DEEPSCAN_TOTAL_TIMEOUT_S = 180  # 3 phút (download + upload + analyze)
 
 
 @router.post("/api/deepscan-audio", response_model=DeepScanResponse)
@@ -31,7 +30,7 @@ async def deepscan_audio(request: DeepScanRequest):
     from app.services.summarizers.audio_analyzer import analyze_audio  # local import
 
     # Resolve API key (BYOK → env var fallback)
-    api_key = request.gemini_api_key or os.getenv("GEMINI_API_KEY", "")
+    api_key = request.gemini_api_key or settings.gemini.api_key
     if not api_key:
         raise HTTPException(
             status_code=400,
@@ -50,7 +49,7 @@ async def deepscan_audio(request: DeepScanRequest):
             logger.info("FR3.5: sử dụng cookie từ extension (%d chars)", len(cookie_header))
         audio_path, info = await asyncio.wait_for(
             download_video_audio(url, cookie_header=cookie_header),
-            timeout=120,  # 2 phút để tải
+            timeout=settings.deepscan.download_timeout_seconds,
         )
         tmpdir = os.path.dirname(audio_path)
 

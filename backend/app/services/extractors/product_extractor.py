@@ -4,31 +4,16 @@ import asyncio
 import json
 from typing import Any, Dict, Optional
 
-import aiohttp
 from bs4 import BeautifulSoup
 
-from app.services.extractors.jina_reader import (
+from app.config import settings
+from app.gateway.page_gateway import fetch_html
+from app.gateway.reader_gateway import (
     JINA_TIMEOUT_PRODUCT,
     fetch_jina_markdown,
     parse_first_paragraph,
     parse_title_from_markdown,
 )
-
-# Giới hạn HTML đầu vào (5 MB) để tránh OOM.
-MAX_HTML_BYTES = 5 * 1024 * 1024
-FETCH_TIMEOUT_SECONDS = 10
-
-# Header giả lập trình duyệt thật để tránh bị chặn.
-_FETCH_HEADERS = {
-    "User-Agent": (
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-        "AppleWebKit/537.36 (KHTML, like Gecko) "
-        "Chrome/124.0.0.0 Safari/537.36"
-    ),
-    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-    "Accept-Language": "vi-VN,vi;q=0.9,en-US;q=0.8,en;q=0.7",
-}
-
 
 # ---------------------------------------------------------------------------
 # Kiểu dữ liệu chuẩn hóa đầu ra
@@ -346,18 +331,16 @@ async def fetch_and_extract_product(url: str) -> Dict[str, Any]:
 
     Chỉ raise RuntimeError khi không thể kết nối mạng hoàn toàn.
     """
-    timeout = aiohttp.ClientTimeout(total=FETCH_TIMEOUT_SECONDS)
-    try:
-        async with aiohttp.ClientSession(headers=_FETCH_HEADERS, timeout=timeout) as session:
-            async with session.get(url, allow_redirects=True, max_redirects=5) as resp:
-                if resp.status >= 400:
-                    raise RuntimeError(f"PRODUCT_FETCH_FAILED: HTTP {resp.status}")
-                raw = await resp.read()
-                html = raw[:MAX_HTML_BYTES].decode("utf-8", errors="replace")
-    except RuntimeError:
-        raise
-    except Exception as exc:
-        raise RuntimeError(f"PRODUCT_FETCH_FAILED: {exc}") from exc
+    result = await fetch_html(
+        url,
+        max_bytes=settings.extraction.max_html_bytes,
+        timeout_seconds=settings.extraction.fetch_timeout_seconds,
+    )
+    if result.error:
+        raise RuntimeError(f"PRODUCT_FETCH_FAILED: {result.error}")
+    if result.status_code >= 400:
+        raise RuntimeError(f"PRODUCT_FETCH_FAILED: HTTP {result.status_code}")
+    html = result.body.decode(result.charset or "utf-8", errors="replace")
 
     product = extract_product_from_html(url, html)
 

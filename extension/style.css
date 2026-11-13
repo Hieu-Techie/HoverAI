@@ -1,4 +1,4 @@
-/* Module 1, FR1.1: khung popup được inject bởi content.js. */
+/* Module 1, FR1.1: khung popup được inject bởi popup_view.js. */
 #hoverai-popup {
   position: fixed;
   width: min(480px, calc(100vw - 24px));

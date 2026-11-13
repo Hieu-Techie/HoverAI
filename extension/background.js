@@ -6,11 +6,13 @@ const ALLOWED_API_PATHS = new Set([
     '/api/check-url-safety',
     '/api/check-phishing',
     '/api/extract-content',
-    '/api/extract-content-from-html'
+    '/api/extract-content-from-html',
+    '/api/rag/add-documents', // FR4.1: auto-index content after extraction
 ]);
 
 // Timeout cho browser-side fetch (ms) — đủ cho trang chậm.
 const BROWSER_FETCH_TIMEOUT_MS = 8000;
+const MAX_HTML_BYTES = 2 * 1024 * 1024; // Max browser-fetched HTML size (bytes) — tránh message overflow
 
 // Module 3, FR3.1: click icon để phân tích trang hiện tại đang mở.
 chrome.action.onClicked.addListener((tab) => {
@@ -24,6 +26,12 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     // -----------------------------------------------------------------------
     // Phương án 2: Shopee / Lazada internal JSON API
     // -----------------------------------------------------------------------
+    // FR5.2: Open Options Page Dashboard when user clicks 'Lich su' button.
+    if (message?.type === 'hoverai-open-options') {
+        chrome.runtime.openOptionsPage();
+        return false;
+    }
+
     if (message?.type === 'fetch-shopee-product') {
         const { shopId, itemId } = message;
 
@@ -98,7 +106,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
                 }
                 const buffer = await res.arrayBuffer();
                 // Giới hạn 2MB để tránh message quá lớn
-                if (buffer.byteLength > 2 * 1024 * 1024) {
+                if (buffer.byteLength > MAX_HTML_BYTES) {
                     sendResponse({ ok: false, error: 'HTML_TOO_LARGE' });
                     return;
                 }
@@ -143,6 +151,70 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return true;
 });
 
+async function streamRagChat(port, message) {
+    const controller = new AbortController();
+    let disconnected = false;
+    port.onDisconnect.addListener(() => {
+        disconnected = true;
+        controller.abort();
+    });
+
+    const sendEvent = (event, data) => {
+        if (!disconnected) port.postMessage({ type: 'rag-event', event, data });
+    };
+
+    const handleSseBlock = (block) => {
+        let event = 'message';
+        const dataLines = [];
+        for (const line of block.split(/\r?\n/)) {
+            if (line.startsWith('event:')) event = line.slice(6).trim();
+            if (line.startsWith('data:')) dataLines.push(line.slice(5).trim());
+        }
+        if (!dataLines.length) return;
+        try {
+            sendEvent(event, JSON.parse(dataLines.join('\n')));
+        } catch (_) {
+            sendEvent('error', { code: 'RAG_INVALID_SSE_DATA' });
+        }
+    };
+
+    try {
+        const response = await fetch(`${BACKEND_API_BASE}/api/rag/ask`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'text/event-stream' },
+            body: JSON.stringify({
+                question: message.question,
+                url: message.url || undefined,
+            }),
+            signal: controller.signal,
+        });
+        if (!response.ok) {
+            const body = await response.json().catch(() => null);
+            sendEvent('error', { code: body?.detail || `HTTP_${response.status}` });
+            return;
+        }
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        while (!disconnected) {
+            const { value, done } = await reader.read();
+            buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
+            const blocks = buffer.split(/\r?\n\r?\n/);
+            buffer = blocks.pop() || '';
+            blocks.forEach(handleSseBlock);
+            if (done) break;
+        }
+        if (buffer.trim() && !disconnected) handleSseBlock(buffer);
+    } catch (error) {
+        if (!disconnected && error.name !== 'AbortError') {
+            sendEvent('error', { code: 'RAG_CONNECTION_FAILED' });
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// FR4.3 RAG Chat — long-lived port để chuyển SSE token từ backend.
 // ---------------------------------------------------------------------------
 // FR3.5 Deep Scan — long-lived port để tránh message port timeout (30-90s)
 // Content script trên TikTok/YouTube bị CSP chặn fetch localhost trực tiếp,
@@ -150,6 +222,26 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 // sendMessage có timeout ngắn không đủ cho Deep Scan.
 // ---------------------------------------------------------------------------
 chrome.runtime.onConnect.addListener((port) => {
+    if (port.name === 'hoverai-rag-chat') {
+        // FR4.3: Keep SW alive during streaming — MV3 SWs terminate after ~30s idle.
+        // setInterval with a dummy storage read prevents premature SW termination.
+        const keepAlive = setInterval(() => chrome.storage.local.get(null), 20_000);
+        port.onDisconnect.addListener(() => clearInterval(keepAlive));
+
+        // Send 'ready' immediately so content script knows SW is listening.
+        // This prevents race conditions: CS now waits for 'ready' before sending question.
+        port.postMessage({ type: 'rag-event', event: 'ready', data: {} });
+
+        port.onMessage.addListener((message) => {
+            if (message?.type !== 'start-rag-chat' || !message.question?.trim()) {
+                port.postMessage({ type: 'rag-event', event: 'error', data: { code: 'RAG_QUESTION_EMPTY' } });
+                return;
+            }
+            streamRagChat(port, message);
+        });
+        return;
+    }
+
     if (port.name !== 'hoverai-deepscan') return;
 
     port.onMessage.addListener(async (message) => {

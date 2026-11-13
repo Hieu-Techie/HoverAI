@@ -117,6 +117,37 @@ async def _dispatch_product_from_url(
     return _product_to_unified_response(product, summary, url, name_vi)
 
 
+async def dispatch_product_endpoint(
+    url: str,
+    html: Optional[str],
+    gemini_api_key: Optional[str],
+) -> Dict[str, Any]:
+    """FR3.2: orchestrate the direct product endpoint outside the HTTP route."""
+    product = (
+        extract_product_from_html(url, html)
+        if html
+        else await fetch_and_extract_product(url)
+    )
+    summary = await summarize_product(product, gemini_api_key)
+    return {
+        "url": url,
+        "content_type": "product",
+        "name": product.get("name"),
+        "brand": product.get("brand"),
+        "price": product.get("price"),
+        "price_display": product.get("price_display"),
+        "currency": product.get("currency"),
+        "rating": product.get("rating"),
+        "rating_display": product.get("rating_display"),
+        "review_count": product.get("review_count"),
+        "description": product.get("description"),
+        "image_url": product.get("image_url"),
+        "site_name": product.get("site_name"),
+        "sku": product.get("sku"),
+        "summary": summary.get("summary") if isinstance(summary, dict) else summary,
+    }
+
+
 # ---------------------------------------------------------------------------
 # FR3.3 — video (mọi nền tảng)
 # ---------------------------------------------------------------------------

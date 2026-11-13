@@ -6,15 +6,11 @@ from app.models.video import VideoMetadataRequest, VideoMetadataResponse
 from app.services.dispatch.content_dispatcher import (
     UnsupportedContentTypeError,
     dispatch_html_content,
+    dispatch_product_endpoint,
     dispatch_url_content,
 )
-from app.services.extractors.content_extractor import MAX_HTML_BYTES, ContentExtractionError
-from app.services.extractors.product_extractor import (
-    extract_product_from_html,
-    fetch_and_extract_product,
-)
-from app.services.summarizers.product_summarizer import summarize_product
-from app.services.summarizers.video_summarizer import summarize_video
+from app.services.extractors.content_extractor import ContentExtractionError
+from app.services.summarizers.video_summarizer import summarize_video_metadata
 
 # Module 3, FR3.1/FR3.2/FR3.3/FR3.4: API nhận URL hoặc HTML đã được Chrome render.
 router = APIRouter()
@@ -69,29 +65,11 @@ async def extract_product(request: ProductExtractionRequest):
     Endpoint này luôn xử lý như sản phẩm bất kể classifier phân loại gì.
     """
     try:
-        if request.html:
-            product = extract_product_from_html(str(request.url), request.html)
-        else:
-            product = await fetch_and_extract_product(str(request.url))
-
-        summary = await summarize_product(product, request.gemini_api_key)
-        return {
-            "url": str(request.url),
-            "content_type": "product",
-            "name": product.get("name"),
-            "brand": product.get("brand"),
-            "price": product.get("price"),
-            "price_display": product.get("price_display"),
-            "currency": product.get("currency"),
-            "rating": product.get("rating"),
-            "rating_display": product.get("rating_display"),
-            "review_count": product.get("review_count"),
-            "description": product.get("description"),
-            "image_url": product.get("image_url"),
-            "site_name": product.get("site_name"),
-            "sku": product.get("sku"),
-            "summary": summary.get("summary") if isinstance(summary, dict) else summary,
-        }
+        return await dispatch_product_endpoint(
+            url=str(request.url),
+            html=request.html,
+            gemini_api_key=request.gemini_api_key,
+        )
     except RuntimeError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     except Exception as exc:
@@ -110,30 +88,11 @@ async def summarize_from_metadata(request: VideoMetadataRequest):
     Luôn đánh dấu is_prediction=True và kèm cảnh báo clickbait.
     Dùng khi FR3.3 không lấy được transcript (video tắt phụ đề, nền tảng không hỗ trợ...).
     """
-    result = await summarize_video(
+    result = await summarize_video_metadata(
         title=request.title,
-        transcript=None,  # FR3.4 — không có transcript
         description=request.description,
         channel=request.channel or "",
         platform=request.platform or "video",
         api_key=request.gemini_api_key,
     )
-
-    # Xác định cảnh báo tùy theo nguồn dữ liệu
-    if request.description and len(request.description.strip()) > 30:
-        warning = (
-            "Tóm tắt dựa trên mô tả video, không phải nội dung thực. "
-            "Có thể không phản ánh đầy đủ nội dung."
-        )
-    else:
-        warning = (
-            "Tóm tắt dự đoán chỉ dựa trên tiêu đề. "
-            "Có thể chứa yếu tố giật gân — chỉ mang tính tham khảo."
-        )
-
-    return {
-        "title_vi": result.get("title_vi") if result else None,
-        "summary": result.get("summary") if result else None,
-        "is_prediction": True,
-        "warning": warning,
-    }
+    return result
