@@ -66,24 +66,7 @@
 .content-success { color: #334155; }
 .content-error { color: #b45309; }
 
-/* Module 3, FR3.5: nút hiện đang là mock. */
-#hai-deepscan-btn {
-  margin-top: 10px;
-  background: #8b5cf6;
-  color: white;
-  border: none;
-  padding: 6px 12px;
-  border-radius: 6px;
-  font-size: 13px;
-  cursor: pointer;
-  font-weight: bold;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-#hai-deepscan-btn:hover { background: #7c3aed; }
-
-/* Module 4, FR4.3: khung chat hiện chưa kết nối RAG/streaming. */
+/* Module 4, FR4.3: khung chat RAG streaming. */
 .hoverai-chat-area {
   padding: 12px 16px;
   display: flex;

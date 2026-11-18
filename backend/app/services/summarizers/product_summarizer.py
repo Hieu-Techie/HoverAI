@@ -2,12 +2,11 @@
 
 from typing import Any, Dict, Optional
 
-from app.config import settings
-from app.gateway.gemini_gateway import call_gemini_async
+from app.gateway.gemini_gateway import call_gemini_async, resolve_llm_key
 from app.prompts.product_prompts import build_product_summary_prompt
 from app.services.parsers.gemini_parser import parse_title_and_bullets
 
-# Marker tách tên sản phẩm và tóm tắt trong response Gemini
+# Marker tách tên sản phẩm và tóm tắt trong response LLM
 _NAME_MARKER = "TÊN SẢN PHẨM:"
 
 
@@ -21,12 +20,8 @@ async def summarize_product(
     product: Dict[str, Any],
     api_key: Optional[str] = None,
 ) -> Optional[Dict[str, Optional[str]]]:
-    """FR3.2: gọi Gemini qua gemini_client (thread-safe BYOK); trả dict {name_vi, summary}.
-
-    name_vi: tên sản phẩm đã chuẩn hóa tiếng Việt (giữ brand/model, dịch mô tả)
-    summary: tóm tắt 3 gạch đầu dòng tiếng Việt
-    """
-    key = api_key or settings.gemini.api_key
+    """FR3.2: gọi LLM qua gateway (thread-safe BYOK); trả dict {name_vi, summary}."""
+    key = resolve_llm_key(api_key)
     if not key or (not product.get("name") and not product.get("description")):
         return None
 

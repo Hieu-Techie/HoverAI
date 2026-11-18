@@ -78,7 +78,7 @@ def parse_first_paragraph(
             and not stripped.startswith("!")
             and not stripped.startswith("[")
             and not stripped.startswith("|")
-            and "http" not in stripped[:20]
+            and "http" not in stripped[:settings.extraction.jina_url_prefix_check_chars]
         ):
             return stripped[:effective_max_len]
     return None

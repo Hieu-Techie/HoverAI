@@ -30,7 +30,7 @@ def _is_bot_challenge(html: str) -> bool:
     return (
         "just a moment" in lowered_html
         or "cf-chl" in lowered_html
-        or ("cloudflare" in lowered_html and len(visible_text) < 1000)
+        or ("cloudflare" in lowered_html and len(visible_text) < settings.extraction.min_visible_text_chars)
     )
 
 
@@ -38,7 +38,7 @@ def _is_empty_document(html: str) -> bool:
     """FR3.1: nhận diện response chỉ có menu hoặc document chưa có nội dung."""
     soup = BeautifulSoup(html, "html.parser")
     visible_text = soup.get_text(" ", strip=True)
-    return len(soup.select("p")) == 0 and len(visible_text) < 1000
+    return len(soup.select("p")) == 0 and len(visible_text) < settings.extraction.min_visible_text_chars
 
 
 def _is_low_quality_content(text: str, html: str) -> bool:
@@ -53,18 +53,22 @@ def _is_low_quality_content(text: str, html: str) -> bool:
     )
 
     # Một bài ngắn vẫn hợp lệ; chỉ loại khi nó đi kèm nhiều cấu trúc điều hướng.
-    if text_length < 300 and (navigation_elements >= 2 or link_elements >= 8):
+    if text_length < settings.extraction.low_quality_short_text_chars and (
+        navigation_elements >= settings.extraction.low_quality_min_nav_elements
+        or link_elements >= settings.extraction.low_quality_min_link_elements
+    ):
         return True
     return bool(
         navigation_text
-        and text_length < 1000
-        and len(navigation_text) / text_length > 0.5
+        and text_length < settings.extraction.min_visible_text_chars
+        and len(navigation_text) / text_length > settings.extraction.low_quality_nav_ratio_threshold
     )
 
 async def _fetch_html(url: str) -> str:
     """FR3.1: tải HTML, giới hạn kích thước và retry response rỗng/challenge."""
     max_html = settings.extraction.max_html_bytes
-    for attempt in range(3):
+    max_retries = settings.extraction.fetch_max_retries
+    for attempt in range(max_retries):
         result = await fetch_html(
             url,
             max_bytes=max_html,
@@ -80,8 +84,8 @@ async def _fetch_html(url: str) -> str:
             raise ContentExtractionError("SOURCE_TOO_LARGE")
         html = result.body.decode(result.charset or "utf-8", errors="replace")
         if _is_bot_challenge(html) or _is_empty_document(html):
-            if attempt < 2:
-                await asyncio.sleep(0.5)
+            if attempt < max_retries - 1:
+                await asyncio.sleep(settings.extraction.fetch_retry_delay_seconds)
                 continue
             if _is_bot_challenge(html):
                 raise ContentExtractionError("SOURCE_BOT_CHALLENGE")
@@ -129,7 +133,7 @@ def _extract_with_trafilatura(html: str) -> Optional[Dict[str, Any]]:
         favor_precision=True,
         output_format="txt",
     )
-    if not text or len(text.strip()) < 80:
+    if not text or len(text.strip()) < settings.extraction.trafilatura_min_text_chars:
         return None
     metadata = _metadata_to_dict(html)
     document_metadata = extract_metadata(html)
@@ -173,6 +177,24 @@ def _extract_with_newspaper(url: str, html: str) -> Optional[Dict[str, Any]]:
         },
     }
 
+def _extract_visible_dom_fallback(html: str) -> Optional[Dict[str, Any]]:
+    """FR3.1: fallback bóc văn bản hiển thị từ DOM khi trang là dashboard/landing page không chuẩn thẻ <article>."""
+    soup = BeautifulSoup(html, "html.parser")
+    title = soup.title.string.strip() if (soup.title and soup.title.string) else ""
+    for tag in soup.select("script, style, noscript, nav, footer"):
+        tag.decompose()
+    root = soup.select_one("article, main, .container") or soup.body or soup
+    text = root.get_text("\n", strip=True)
+    if len(text) < settings.extraction.trafilatura_min_text_chars:
+        return None
+    return {
+        "method": "dom_visible_text",
+        "title": title,
+        "text": text,
+        "metadata": _metadata_to_dict(html),
+    }
+
+
 async def extract_article_content(url: str) -> Dict[str, Any]:
     """FR3.1: luồng backend tự tải URL rồi trích xuất bài viết."""
     try:
@@ -206,8 +228,10 @@ async def extract_article_content_from_html(
         result = await loop.run_in_executor(None, _extract_with_newspaper, url, html)
     if result is not None and _is_low_quality_content(result["text"], html):
         result = None
-    if result is None:
+    if result is None and url.startswith(("http://", "https://")) and "localhost" not in url and "127.0.0.1" not in url:
         result = await _extract_with_jina(url)
+    if result is None:
+        result = _extract_visible_dom_fallback(html)
     if result is None:
         raise ContentExtractionError("CONTENT_NOT_FOUND")
     if not result["title"]:

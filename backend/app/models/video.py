@@ -10,6 +10,9 @@ class VideoMetadataRequest(BaseModel):
     channel: str = Field(default="", max_length=settings.extraction.channel_max_chars)
     platform: str = Field(default="video", max_length=settings.extraction.platform_max_chars)
     gemini_api_key: Optional[str] = Field(default=None, max_length=settings.extraction.api_key_max_chars)
+    llm_provider: Optional[str] = Field(default=None, max_length=settings.gemini.provider_max_chars)
+    llm_model: Optional[str] = Field(default=None, max_length=settings.gemini.model_name_max_chars)
+    llm_base_url: Optional[str] = Field(default=None, max_length=settings.gemini.base_url_max_chars)
 
 class VideoMetadataResponse(BaseModel):
     """FR3.4: kết quả tóm tắt dự đoán với cảnh báo clickbait."""
@@ -17,19 +20,3 @@ class VideoMetadataResponse(BaseModel):
     summary: Optional[str] = None
     is_prediction: bool = True
     warning: str = ""
-
-class DeepScanRequest(BaseModel):
-    url: HttpUrl
-    gemini_api_key: Optional[str] = Field(default=None, max_length=settings.extraction.api_key_max_chars)
-    yt_cookie_header: Optional[str] = Field(default=None, max_length=settings.deepscan.cookie_header_max_chars)
-
-class DeepScanResponse(BaseModel):
-    url: str
-    title: str
-    title_vi: Optional[str] = None
-    summary: Optional[str] = None
-    key_points: Optional[str] = None
-    duration: Optional[int] = None
-    channel: Optional[str] = None
-    platform: Optional[str] = None
-    is_deep_scan: bool = True

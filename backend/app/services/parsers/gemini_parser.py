@@ -1,6 +1,6 @@
 """Parser chung cho tất cả response Gemini theo format marker + bullet.
 
-Tất cả summarizer (article, product, video, audio) đều nhận response từ Gemini
+Tất cả summarizer (article, product, video) đều nhận response từ Gemini
 theo cùng một pattern:
 
     MARKER: <giá trị>
@@ -9,24 +9,64 @@ theo cùng một pattern:
     - bullet 3
 
 Module này tập trung logic tách chuỗi vào một nơi duy nhất — thay vì lặp lại
-trong 4 file summarizer khác nhau (DRY principle).
+trong các file summarizer khác nhau (DRY principle).
 
 Cách dùng:
     from app.services.parsers.gemini_parser import parse_title_and_bullets
 
-    # Article / Product / Video (1 marker, 1 nhóm bullets)
     result = parse_title_and_bullets(raw, title_marker="TIÊU ĐỀ:")
     title_vi = result["title"]
     summary  = result["bullets"]
-
-    # Audio (nhiều marker: TÊN VIDEO, TÓM TẮT, ĐIỂM CHÍNH)
-    result = parse_audio_response(raw)
-    title_vi  = result["title_vi"]
-    summary   = result["summary"]
-    key_points= result["key_points"]
 """
 
 from typing import Dict, List, Optional
+
+_WARNING_MARKERS = (
+    "CẢNH BÁO GIẬT TÍT:",
+    "CANH BAO GIAT TIT:",
+    "CẢNH BÁO:",
+    "CANH BAO:",
+)
+
+_NO_WARNING_TOKENS = {
+    "KHÔNG",
+    "KHONG",
+    "NONE",
+    "NO",
+    "KHÔNG CÓ",
+    "KHONG CO",
+    "BÌNH THƯỜNG",
+    "BINH THUONG",
+    "TRUNG THỰC",
+    "TRUNG THUC",
+    "-",
+}
+
+_NO_WARNING_PREFIXES = (
+    "KHÔNG ",
+    "KHONG ",
+    "KHÔNG.",
+    "KHONG.",
+    "KHÔNG,",
+    "KHONG,",
+    "KHÔNG (",
+    "KHONG (",
+    "KHÔNG -",
+    "KHONG -",
+    "KHÔNG —",
+    "KHONG —",
+)
+
+
+def _normalize_warning_value(candidate: str) -> Optional[str]:
+    """Chuẩn hóa nội dung dòng CẢNH BÁO; trả None nếu là trạng thái bình thường (KHÔNG)."""
+    cleaned = candidate.strip().strip("\"'[]()")
+    if not cleaned:
+        return None
+    upper_val = cleaned.upper().rstrip(".!")
+    if upper_val in _NO_WARNING_TOKENS or upper_val.startswith(_NO_WARNING_PREFIXES):
+        return None
+    return cleaned
 
 
 def parse_title_and_bullets(
@@ -34,11 +74,12 @@ def parse_title_and_bullets(
     title_marker: str,
     fallback_to_raw: bool = True,
 ) -> Dict[str, Optional[str]]:
-    """Parse response Gemini theo pattern: MARKER: value + danh sách bullets.
+    """Parse response Gemini theo pattern: MARKER: value + CẢNH BÁO (tùy chọn) + danh sách bullets.
 
     Pattern chuẩn mà mọi prompt summarizer đều yêu cầu Gemini trả về:
 
         TIÊU ĐỀ: <tiêu đề>
+        CẢNH BÁO: <KHÔNG | hoặc mô tả chiêu trò giật tít / đánh tráo khái niệm>
         - <ý chính 1>
         - <ý chính 2>
         - <ý chính 3>
@@ -55,13 +96,15 @@ def parse_title_and_bullets(
         {
             "title":   str | None  — giá trị sau marker (đã strip),
             "bullets": str | None  — các dòng bullet ghép bằng newline,
+            "warning": str | None  — cảnh báo giật tít / đánh tráo khái niệm nếu có,
         }
     """
     text = (raw or "").strip()
     if not text:
-        return {"title": None, "bullets": None}
+        return {"title": None, "bullets": None, "warning": None}
 
     title: Optional[str] = None
+    warning: Optional[str] = None
     bullet_lines: List[str] = []
     marker_upper = title_marker.upper()
 
@@ -70,11 +113,22 @@ def parse_title_and_bullets(
         if not stripped:
             continue
 
+        stripped_upper = stripped.upper()
+
         # Nhận diện dòng tiêu đề — so sánh case-insensitive
-        if title is None and stripped.upper().startswith(marker_upper):
+        if title is None and stripped_upper.startswith(marker_upper):
             candidate = stripped[len(title_marker):].strip()
             if candidate:
                 title = candidate
+            continue
+
+        # Nhận diện dòng cảnh báo giật tít / đánh tráo khái niệm
+        if warning is None and stripped_upper.startswith(_WARNING_MARKERS):
+            for w_marker in _WARNING_MARKERS:
+                if stripped_upper.startswith(w_marker):
+                    candidate_warning = stripped[len(w_marker):].strip()
+                    warning = _normalize_warning_value(candidate_warning)
+                    break
             continue
 
         # Thu thập bullet
@@ -85,58 +139,6 @@ def parse_title_and_bullets(
 
     # Fallback: nếu không có bullets và không muốn trả None
     if bullets is None and fallback_to_raw and title:
-        # Chỉ fallback khi có title — nếu không có cả hai thì raw text là lỗi format
         bullets = None
 
-    return {"title": title, "bullets": bullets}
-
-
-def parse_audio_response(raw: str) -> Dict[str, Optional[str]]:
-    """Parse response phân tích audio — có 3 marker: TÊN VIDEO, TÓM TẮT, ĐIỂM CHÍNH.
-
-    Pattern Gemini trả về:
-        TÊN VIDEO: <tiêu đề>
-        TÓM TẮT: <tóm tắt 2-3 câu>
-        ĐIỂM CHÍNH:
-        - [m:ss] <điểm chính 1>
-        - [m:ss] <điểm chính 2>
-
-    Tương thích với cả biến thể không dấu (TEN VIDEO, TOM TAT, DIEM CHINH)
-    phòng khi Gemini trả về text không dấu.
-
-    Returns:
-        {
-            "title_vi":  str | None,
-            "summary":   str | None,
-            "key_points": str | None  — các dòng bullet ghép bằng newline,
-        }
-    """
-    lines = [l.strip() for l in (raw or "").strip().splitlines() if l.strip()]
-
-    title_vi: Optional[str] = None
-    summary: Optional[str] = None
-    key_points: List[str] = []
-    in_points = False
-
-    for line in lines:
-        upper = line.upper()
-
-        if upper.startswith("TÊN VIDEO:") or upper.startswith("TEN VIDEO:"):
-            title_vi = line.split(":", 1)[-1].strip() or None
-            in_points = False
-
-        elif upper.startswith("TÓM TẮT:") or upper.startswith("TOM TAT:"):
-            summary = line.split(":", 1)[-1].strip() or None
-            in_points = False
-
-        elif upper.startswith("ĐIỂM CHÍNH") or upper.startswith("DIEM CHINH"):
-            in_points = True
-
-        elif in_points and line.startswith("-"):
-            key_points.append(line)
-
-    return {
-        "title_vi": title_vi,
-        "summary": summary,
-        "key_points": "\n".join(key_points) if key_points else None,
-    }
+    return {"title": title, "bullets": bullets, "warning": warning}

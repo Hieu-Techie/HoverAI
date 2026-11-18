@@ -11,18 +11,18 @@ from app.config import settings
 
 async def check_url(url: str, api_key: Optional[str] = None) -> Dict[str, Any]:
     """Call Safe Browsing and return the normalized safety result."""
-    effective_key = api_key or os.getenv("SAFE_BROWSING_API_KEY") or settings.safety.api_key
+    effective_key = api_key or settings.safety.api_key or os.getenv("SAFE_BROWSING_API_KEY")
     if not effective_key:
         return {"safe": False, "threat_type": "API_KEY_MISSING"}
 
-    endpoint = (
-        "https://safebrowsing.googleapis.com/v4/threatMatches:find"
-        f"?key={effective_key}"
-    )
+    endpoint = f"{settings.safety.api_url}?key={effective_key}"
     payload = {
-        "client": {"clientId": "hoverai", "clientVersion": "1.0.0"},
+        "client": {
+            "clientId": settings.safety.client_id,
+            "clientVersion": settings.safety.client_version,
+        },
         "threatInfo": {
-            "threatTypes": ["MALWARE", "SOCIAL_ENGINEERING", "UNWANTED_SOFTWARE"],
+            "threatTypes": settings.safety.threat_types,
             "platformTypes": ["ANY_PLATFORM"],
             "threatEntryTypes": ["URL"],
             "threatEntries": [{"url": url}],

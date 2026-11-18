@@ -62,7 +62,7 @@ def _extract_rating(aggregate: Any) -> tuple[Optional[str], Optional[str]]:
     if not isinstance(aggregate, dict):
         return None, None
     value = aggregate.get("ratingValue")
-    best = aggregate.get("bestRating", 5)
+    best = aggregate.get("bestRating", settings.extraction.product_default_best_rating)
     count = aggregate.get("reviewCount") or aggregate.get("ratingCount")
     rating_str = f"{value}/{best}" if value is not None else None
     return rating_str, (str(count) if count is not None else None)
@@ -238,7 +238,7 @@ def _extract_name_fallback(soup: BeautifulSoup, site_name: Optional[str]) -> Opt
     h1 = soup.find("h1")
     if h1:
         name = h1.get_text(strip=True)
-        if name and len(name) > 3:
+        if name and len(name) > settings.extraction.product_h1_min_chars:
             return name
 
     # Thử thẻ <title> — lọc bỏ hậu tố thương hiệu site (VD: " | Shopee", " - Tiki")
@@ -249,10 +249,10 @@ def _extract_name_fallback(soup: BeautifulSoup, site_name: Optional[str]) -> Opt
         if not cleaned:
             cleaned = raw_title
 
-        # Nếu kết quả chỉ là tên site (ngắn ≤ 10 ký tự hoặc trùng site_name) → bỏ qua
+        # Nếu kết quả chỉ là tên site (ngắn hoặc trùng site_name) → bỏ qua
         if site_name and cleaned.lower() == site_name.lower():
             return None
-        if len(cleaned) > 10:
+        if len(cleaned) > settings.extraction.product_title_min_chars:
             return cleaned
 
     return None

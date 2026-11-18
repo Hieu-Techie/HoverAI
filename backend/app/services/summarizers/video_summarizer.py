@@ -15,7 +15,7 @@ Output chuẩn:
 from typing import Any, Dict, Optional
 
 from app.config import settings
-from app.gateway.gemini_gateway import call_gemini_async
+from app.gateway.gemini_gateway import call_gemini_async, resolve_llm_key
 from app.prompts.video_prompts import (
     build_video_description_prompt,
     build_video_metadata_only_prompt,
@@ -25,11 +25,15 @@ from app.services.parsers.gemini_parser import parse_title_and_bullets
 
 
 def _parse_video_result(raw: str) -> Dict[str, Optional[str]]:
-    """Phân tích response Gemini → {title_vi, summary}."""
+    """Phân tích response Gemini → {title_vi, summary, clickbait_warning}."""
     if not raw:
-        return {"title_vi": None, "summary": None}
+        return {"title_vi": None, "summary": None, "clickbait_warning": None}
     result = parse_title_and_bullets(raw, title_marker="TÊN VIDEO:", fallback_to_raw=False)
-    return {"title_vi": result["title"], "summary": result["bullets"]}
+    return {
+        "title_vi": result["title"],
+        "summary": result["bullets"],
+        "clickbait_warning": result.get("warning"),
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -50,8 +54,8 @@ async def summarize_video(
     Ưu tiên: transcript > description > title-only.
     Trả None nếu không có API key hoặc không có dữ liệu gì.
     """
-    # Fallback sang env var nếu extension không gửi key (giống summarize_article)
-    key = api_key or settings.gemini.api_key
+    # Fallback sang env var hoặc local Ollama nếu extension không gửi key
+    key = resolve_llm_key(api_key)
     if not key:
         return None
 
@@ -59,7 +63,10 @@ async def summarize_video(
         prompt = build_video_summary_prompt(
             title, transcript, channel, is_auto_generated, platform
         )
-    elif description and len(description.strip()) > 30:
+    elif (
+        description
+        and len(description.strip()) > settings.extraction.metadata_prediction_min_description_chars
+    ):
         prompt = build_video_description_prompt(title, description, channel, platform)
     elif title:
         prompt = build_video_metadata_only_prompt(title, channel, platform)

@@ -22,8 +22,8 @@ from app.gateway.video_gateway import fetch_og_metadata, fetch_oembed
 # Hằng số (không thay đổi theo config)
 # ---------------------------------------------------------------------------
 
-# Ngôn ngữ ưu tiên khi lấy transcript YouTube
-PREFERRED_LANGS = ["vi", "en"]
+# Ngôn ngữ ưu tiên khi lấy transcript YouTube (đọc từ settings)
+PREFERRED_LANGS = settings.extraction.preferred_transcript_langs
 
 # Tên hiển thị thân thiện cho từng nền tảng
 _PLATFORM_NAMES: Dict[str, str] = {

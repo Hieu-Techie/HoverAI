@@ -359,18 +359,17 @@ flowchart TD
 ### 5.2 Load order trong manifest.json
 
 ```
-1. config.js                     → constants, timeouts, global state
-2. utils.js                      → pure helper functions
-3. services/backend_service.js
-4. services/page_service.js
-5. services/shop_service.js
-6. services/deepscan_service.js
-7. services/storage_service.js   → FR5.1: chrome.storage.local session management
-8. services/rag_service.js       → FR4.3: SSE streaming RAG chat via long-lived port
-9. views/popup_view.js           → inject HTML, bind DOM refs
-10. views/result_view.js
-11. controllers/analysis_controller.js
-12. controllers/interaction_controller.js  ← đăng ký event listeners
+1. `config.js`                     → constants, timeouts, global state
+2. `utils.js`                      → pure helper functions
+3. `services/backend_service.js`
+4. `services/page_service.js`      → đọc BYOK key từ storage_service & gửi kèm `gemini_api_key`
+5. `services/shop_service.js`
+6. `services/storage_service.js`   → FR5.1: `chrome.storage.local` session & BYOK API key management
+7. `services/rag_service.js`       → FR4.3: SSE streaming RAG chat via long-lived port (kèm BYOK key)
+8. `views/popup_view.js`           → inject HTML, bind DOM refs
+9. `views/result_view.js`
+10. `controllers/analysis_controller.js`
+11. `controllers/interaction_controller.js`  ← đăng ký event listeners
 ```
 
 **Lý do thứ tự này:** Service phụ thuộc constants → `storage_service.js` và `rag_service.js` load sau services khác vì chúng dùng `SESSION_STORAGE_KEY`, `RAG_CHAT_TIMEOUT_MS` từ config và gọi `chrome.storage`/`chrome.runtime.connect` → View phụ thuộc DOM (cần body trước) → Controller phụ thuộc tất cả service và view.
@@ -614,10 +613,10 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-    USER["User\nEnter Gemini API Key\nin Dashboard ❌"] -->|"write"| LS["Local Storage\ngemini_api_key"]
-    LS -->|"read when needed"| CTRL["analysis_controller.js\nKey included in request body"]
-    CTRL -->|"HTTP body (not header)"| SW["background.js\nForward to backend"]
-    SW -->|"POST body"| GW["gemini_gateway.py\nBYOK: api_key = request.key or settings.gemini.api_key"]
+    USER["User\nEnter Gemini API Key\nin Dashboard ✅"] -->|"write"| LS["Local Storage\nhoverai_gemini_key"]
+    LS -->|"storageGetApiKey()"| SVC["page_service.js / rag_service.js\nKey included in request body"]
+    SVC -->|"HTTP body (not header)"| SW["background.js\nAuto-attach fallback + Forward to backend"]
+    SW -->|"POST body (gemini_api_key)"| GW["gemini_gateway.py\nBYOK: api_key = request.key or settings.gemini.api_key"]
     GW -->|"genai.Client(api_key=key)"| GM["Gemini API"]
 
     ENV[".env file\nGEMINI_API_KEY"] -.->|"fallback if\nno user key"| GW

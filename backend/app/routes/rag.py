@@ -5,6 +5,7 @@ import json
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
+from app.gateway.gemini_gateway import resolve_llm_key, set_llm_request_config
 from app.models.rag import (
     RagAskRequest,
     RagDocumentRequest,
@@ -19,7 +20,6 @@ from app.services.rag.rag_service import (
     query_documents,
     stream_answer,
 )
-from app.config import settings
 
 router = APIRouter()
 
@@ -61,7 +61,8 @@ def _sse_event(event: str, payload: dict) -> str:
 @router.post("/api/rag/ask")
 async def ask_rag(request: Request, body: RagAskRequest):
     """Stream a grounded answer as Server-Sent Events."""
-    if not (body.gemini_api_key or settings.gemini.api_key):
+    set_llm_request_config(body.llm_provider, body.llm_model, body.llm_base_url)
+    if not resolve_llm_key(body.gemini_api_key, body.llm_provider):
         raise HTTPException(status_code=400, detail="GEMINI_API_KEY_REQUIRED")
 
     async def event_stream():

@@ -96,23 +96,74 @@
         </div>
 
         <div class="settings-card">
-          <h2 class="card-title">🔑 Gemini API Key</h2>
+          <h2 class="card-title">🧠 Cấu hình Mô hình AI & API Key (Multi-Model BYOK)</h2>
           <p class="card-desc">
-            Nhập API Key của bạn từ
-            <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">Google AI Studio</a>.
-            Key được lưu cục bộ trên trình duyệt, không gửi đi đâu khác.
+            Tùy chọn nhà cung cấp AI, tên model bất kỳ và API Key của riêng bạn.
+            Thông tin cấu hình được lưu cục bộ trên trình duyệt của bạn, đảm bảo quyền riêng tư.
           </p>
-          <div class="api-key-row">
-            <input
-              type="password"
-              id="api-key-input"
-              class="api-key-field"
-              placeholder="AIzaSy..."
-              autocomplete="off"
-              spellcheck="false"
-            />
-            <button id="api-key-toggle" class="icon-btn" title="Hiện/Ẩn key">👁</button>
-            <button id="api-key-save" class="btn btn-primary">Lưu</button>
+
+          <div class="settings-grid">
+            <div class="form-field">
+              <label for="llm-provider">Nhà cung cấp AI (Provider)</label>
+              <select id="llm-provider" class="settings-select">
+                <option value="gemini">Google Gemini (AI Studio)</option>
+                <option value="openai">OpenAI (GPT-4o / o3-mini / GPT-4.1)</option>
+                <option value="anthropic">Anthropic (Claude 3.5 / 3.7 / 4)</option>
+                <option value="openrouter">OpenRouter (Đa mô hình: DeepSeek, Claude, Llama...)</option>
+                <option value="groq">Groq Cloud (Llama 3.3, Mixtral tốc độ cao)</option>
+                <option value="deepseek">DeepSeek API (deepseek-chat / reasoner)</option>
+                <option value="ollama">Ollama Local (Chạy cục bộ — không cần API Key)</option>
+                <option value="custom">Tùy chỉnh (OpenAI-Compatible API / Proxy bất kỳ)</option>
+              </select>
+            </div>
+
+            <div class="form-field">
+              <label for="llm-model">Tên Model (có thể chọn gợi ý hoặc tự nhập model bất kỳ)</label>
+              <input
+                type="text"
+                id="llm-model"
+                class="api-key-field"
+                list="llm-model-suggestions"
+                placeholder="VD: gemini-3.5-flash-lite, gpt-4o-mini, claude-3-5-haiku-latest..."
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <datalist id="llm-model-suggestions"></datalist>
+            </div>
+
+            <div class="form-field form-field-full">
+              <label for="llm-base-url">Base URL / Endpoint (để trống sẽ dùng URL chuẩn của nhà cung cấp)</label>
+              <input
+                type="text"
+                id="llm-base-url"
+                class="api-key-field"
+                placeholder="https://api.openai.com/v1"
+                autocomplete="off"
+                spellcheck="false"
+              />
+            </div>
+
+            <div class="form-field form-field-full">
+              <label for="api-key-input">
+                API Key <span id="provider-key-help" class="field-hint"></span>
+              </label>
+              <div class="api-key-row">
+                <input
+                  type="password"
+                  id="api-key-input"
+                  class="api-key-field"
+                  placeholder="AIzaSy... / sk-... / sk-ant-..."
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+                <button id="api-key-toggle" class="icon-btn" title="Hiện/Ẩn key">👁</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="storage-actions">
+            <button id="api-key-save" class="btn btn-primary">💾 Lưu cấu hình AI</button>
+            <button id="llm-reset-btn" class="btn btn-secondary">↺ Đặt lại mặc định</button>
           </div>
           <div id="api-key-status" class="status-msg" style="display:none;"></div>
         </div>
@@ -135,7 +186,7 @@
           <table class="info-table">
             <tr><td>Phiên bản</td><td><strong>1.0.0</strong></td></tr>
             <tr><td>Lưu trữ</td><td><strong>Chrome Local Storage</strong></td></tr>
-            <tr><td>AI Engine</td><td><strong>Google Gemini</strong></td></tr>
+            <tr><td>AI Engine đang chọn</td><td><strong id="info-ai-engine">Google Gemini (gemini-3.5-flash-lite)</strong></td></tr>
             <tr><td>Vector DB</td><td><strong>ChromaDB (local)</strong></td></tr>
           </table>
         </div>

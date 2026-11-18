@@ -79,7 +79,7 @@ async def fetch_og_metadata(url: str) -> Dict[str, str]:
     title = _og("og:title") or _og("twitter:title") or (soup.title.string.strip() if soup.title else "")
     description = _og("og:description") or _og("twitter:description") or _og("description")
     return {
-        "title": title[:200],
+        "title": title[:settings.extraction.page_title_max_chars],
         "channel": _og("og:site_name"),
         "thumbnail_url": _og("og:image") or _og("twitter:image"),
         "description": description[:settings.extraction.description_max_chars],

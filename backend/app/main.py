@@ -1,23 +1,19 @@
-import os
 import time
 import logging
 from dotenv import load_dotenv
 
 # QUAN TRỌNG: load_dotenv() phải gọi TRƯỚC mọi import project để các module
-# như url_safety.py có thể đọc được SAFE_BROWSING_API_KEY tại thời điểm import.
+# đọc được biến môi trường tại thời điểm import.
 load_dotenv()
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
-from pydantic import BaseModel, HttpUrl
-from typing import Optional, Any
 from app.config import settings
-from app.models.core import BaseResponse, HealthResponse, URLRequest
+from app.models.core import BaseResponse, HealthResponse
 from app.routes import security
 from app.routes import content
-from app.routes import deepscan
 from app.routes import rag
 
 logging.basicConfig(
@@ -28,9 +24,9 @@ logger = logging.getLogger("SmartWebAI")
 
 
 app = FastAPI(
-    title="HoverAI API",
-    description="AI-powered web browsing assistant with RAG capabilities",
-    version="1.0.0"
+    title=settings.app_title,
+    description=settings.app_description,
+    version=settings.app_version,
 )
 
 # Module 2/3: cho phép extension gọi backend local từ Chrome.
@@ -71,8 +67,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 
 app.include_router(security.router)
 app.include_router(content.router)
-app.include_router(deepscan.router)  # FR3.5
-app.include_router(rag.router)  # FR4.1 / FR4.2
+app.include_router(rag.router)  # FR4.1 / FR4.2 / FR4.3
 
 @app.get("/", response_model=BaseResponse)
 async def health_check():
@@ -82,8 +77,8 @@ async def health_check():
 async def api_health():
     return {
         "status": "healthy",
-        "service": "Smart Web AI Assistant API",
-        "version": "1.0.0",
+        "service": settings.service_name,
+        "version": settings.app_version,
         "environment": "development" if settings.debug else "production"
     }
 

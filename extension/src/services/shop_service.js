@@ -21,7 +21,7 @@ function fetchShopeeProduct(url) {
                 const item = response.data.data.item;
                 const rawPrice = item.price ?? item.price_min ?? null;
                 const price = rawPrice !== null
-                    ? (rawPrice / 100000).toLocaleString('vi-VN') + '₫'
+                    ? (rawPrice / SHOPEE_PRICE_DIVISOR).toLocaleString('vi-VN') + '₫'
                     : null;
                 const rating = item.item_rating?.rating_star
                     ? item.item_rating.rating_star.toFixed(1) + '/5'
@@ -31,7 +31,7 @@ function fetchShopeeProduct(url) {
                     price_display: price,
                     rating_display: rating,
                     image_url: item.image
-                        ? `https://down-vn.img.susercontent.com/file/${item.image}`
+                        ? `${SHOPEE_IMAGE_BASE_URL}${item.image}`
                         : null,
                     brand: item.brand || null,
                     description: (item.description || '').slice(0, SHOP_DESCRIPTION_MAX_CHARS) || null,

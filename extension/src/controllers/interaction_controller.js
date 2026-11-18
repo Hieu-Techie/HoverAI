@@ -40,10 +40,9 @@ chatInput.addEventListener('keypress', (event) => {
     if (event.key === 'Enter') handleChat();
 });
 historyBtn.addEventListener('click', () => {
-    // FR5.2: Mo Options Page (Dashboard) cua extension.
+    // FR5.2: Mở Options Page (Dashboard) của extension.
     chrome.runtime.sendMessage({ type: 'hoverai-open-options' });
 });
-deepScanBtn.addEventListener('click', handleDeepScan);
 
 async function handleChat() {
     const userText = chatInput.value.trim();
@@ -54,7 +53,7 @@ async function handleChat() {
 
     startChatResponse();
     try {
-        const answer = await streamRagAnswer(
+        await streamRagAnswer(
             userText,
             currentLinkData.href || window.location.href,
             appendChatResponseToken,
@@ -62,22 +61,5 @@ async function handleChat() {
         finishChatResponse();
     } catch (error) {
         showChatResponseError(error);
-    }
-}
-
-async function handleDeepScan() {
-    if (!currentVideoUrl) {
-        showDeepScanMissingUrl();
-        return;
-    }
-
-    showDeepScanLoading();
-
-    try {
-        const result = await startDeepScan(currentVideoUrl);
-        showDeepScanResult(result);
-        showChatMessage('msg-ai', 'Tôi đã nghe xong video. Bây giờ bạn có thể hỏi tôi bất kỳ chi tiết nào nhé!');
-    } catch (error) {
-        showDeepScanError(error);
     }
 }

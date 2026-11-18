@@ -2,6 +2,7 @@
 
 from typing import Any, Dict, Optional
 
+from app.prompts.article_prompts import detect_headline_manipulation
 from app.services.dispatch.content_classifier import ContentType, detect_content_type
 from app.services.extractors.content_extractor import (
     ContentExtractionError,
@@ -34,15 +35,23 @@ async def _dispatch_article(
     content_type: ContentType,
     gemini_api_key: Optional[str],
 ) -> Dict[str, Any]:
-    """FR3.1: gắn content type, summary và tiêu đề chuẩn hóa tiếng Việt vào kết quả bài viết."""
+    """FR3.1: gắn content type, summary, tiêu đề chuẩn hóa và cảnh báo giật tít vào kết quả bài viết."""
     result["content_type"] = content_type.value
+    original_title = result.get("title", "")
+    article_text = result.get("text", "")
+    metadata = dict(result.get("metadata") or {})
+    if original_title:
+        metadata.setdefault("title_original", original_title)
+
     gemini_result = await summarize_article(
-        result.get("title", ""),
-        result.get("text", ""),
+        original_title,
+        article_text,
         gemini_api_key,
     )
+    clickbait_warning: Optional[str] = None
     if isinstance(gemini_result, dict):
         result["summary"] = gemini_result.get("summary")
+        clickbait_warning = gemini_result.get("clickbait_warning")
         # Ưu tiên tiêu đề đã chuẩn hóa tiếng Việt từ AI nếu có
         title_vi = gemini_result.get("title_vi")
         if title_vi:
@@ -50,6 +59,15 @@ async def _dispatch_article(
             result["title"] = title_vi
     else:
         result["summary"] = gemini_result
+        clickbait_warning = detect_headline_manipulation(original_title, article_text)
+
+    if clickbait_warning:
+        metadata["is_clickbait"] = True
+        metadata["clickbait_warning"] = clickbait_warning
+    else:
+        metadata["is_clickbait"] = False
+
+    result["metadata"] = metadata
     return result
 
 
@@ -181,6 +199,9 @@ async def _dispatch_video(
     summary = (
         gemini_result.get("summary") if isinstance(gemini_result, dict) else None
     )
+    clickbait_warning = (
+        gemini_result.get("clickbait_warning") if isinstance(gemini_result, dict) else None
+    )
 
     note = video.get("note")  # None = transcript đầy đủ, còn lại là thiếu/lỗi
 
@@ -207,6 +228,9 @@ async def _dispatch_video(
             "is_auto_generated": video.get("is_auto_generated"),
             "extraction_note": note,
             "is_prediction": is_prediction,
+            "title_original": video.get("title"),
+            "is_clickbait": bool(clickbait_warning),
+            "clickbait_warning": clickbait_warning,
         },
     }
 

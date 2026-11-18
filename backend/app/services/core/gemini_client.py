@@ -5,7 +5,6 @@ from app.gateway.gemini_gateway import (
     call_gemini_async,
     call_gemini_sync,
     generate_content_sync,
-    upload_audio_and_generate_sync,
 )
 
 __all__ = [
@@ -13,5 +12,4 @@ __all__ = [
     "call_gemini_async",
     "call_gemini_sync",
     "generate_content_sync",
-    "upload_audio_and_generate_sync",
 ]

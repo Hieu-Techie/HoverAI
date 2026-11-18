@@ -3,7 +3,7 @@
   "name": "HoverAI - Web Link Analysis & AI Assistant",
   "version": "1.0.0",
   "description": "Alt + Hover on any link for instant security checks, summaries, and AI insights",
-  "permissions": ["activeTab", "scripting", "storage", "cookies"],
+  "permissions": ["activeTab", "scripting", "storage"],
   "host_permissions": [
     "http://localhost:8000/*",
     "http://127.0.0.1:8000/*",
@@ -18,7 +18,6 @@
         "src/services/backend_service.js",
         "src/services/page_service.js",
         "src/services/shop_service.js",
-        "src/services/deepscan_service.js",
         "src/services/storage_service.js",
         "src/services/rag_service.js",
         "src/views/popup_view.js",
