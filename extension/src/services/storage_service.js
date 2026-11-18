@@ -1,33 +1,13 @@
 function storageGetLlmConfig() {
     return new Promise((resolve) => {
-        chrome.storage.local.get([LLM_SETTINGS_STORAGE_KEY, API_KEY_STORAGE_KEY], (result) => {
-            if (chrome.runtime.lastError) {
+        chrome.runtime.sendMessage({ type: 'hoverai-get-llm-status' }, (response) => {
+            if (chrome.runtime.lastError || !response?.ok) {
+                hasConfiguredApiKey = false;
                 resolve({});
                 return;
             }
-            const legacyKey = typeof result?.[API_KEY_STORAGE_KEY] === 'string'
-                ? result[API_KEY_STORAGE_KEY].trim()
-                : '';
-            const saved = result?.[LLM_SETTINGS_STORAGE_KEY];
-            if (saved && typeof saved === 'object') {
-                const provider = (saved.provider || '').trim() || undefined;
-                const model = (saved.model || '').trim() || undefined;
-                const baseUrl = (saved.base_url || '').trim() || undefined;
-                const apiKey = (saved.api_key || legacyKey || '').trim() || undefined;
-                resolve({
-                    gemini_api_key: apiKey,
-                    llm_provider: provider,
-                    llm_model: model,
-                    llm_base_url: baseUrl,
-                });
-                return;
-            }
-            resolve({
-                gemini_api_key: legacyKey || undefined,
-                llm_provider: undefined,
-                llm_model: undefined,
-                llm_base_url: undefined,
-            });
+            hasConfiguredApiKey = Boolean(response.configured);
+            resolve({});
         });
     });
 }

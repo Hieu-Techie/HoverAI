@@ -37,7 +37,7 @@ function setLoadingState() {
     statusIcon.textContent = '⏳';
     statusText.textContent = 'Đang kiểm tra bảo mật...';
     statusText.className = 'status-loading';
-    summaryBox.textContent = 'Đang kiểm tra URL và đối chiếu tên miền hiển thị...';
+    summaryBox.textContent = 'Đang kiểm tra độ an toàn của liên kết...';
     contentStatus.textContent = 'Đang lấy nội dung trang đích...';
     contentStatus.className = 'content-status content-loading';
     chatHistory.replaceChildren();
@@ -51,10 +51,21 @@ function setChatEnabled(enabled) {
     sendBtn.disabled = !enabled;
 }
 
+function ensurePopupInViewport() {
+    if (!popup || popup.style.display === 'none' || !popup.style.display) return;
+    const rect = popup.getBoundingClientRect();
+    const currentLeft = Number.isFinite(parseFloat(popup.style.left)) ? parseFloat(popup.style.left) : rect.left;
+    const currentTop = Number.isFinite(parseFloat(popup.style.top)) ? parseFloat(popup.style.top) : rect.top;
+    const clamped = clampPopupPosition(currentLeft, currentTop, rect.width, rect.height);
+    popup.style.left = clamped.left + 'px';
+    popup.style.top = clamped.top + 'px';
+}
+
 function showPopupAt(position) {
     popup.style.left = position.left + 'px';
     popup.style.top = position.top + 'px';
     popup.style.display = 'flex';
+    ensurePopupInViewport();
 }
 
 function showCurrentPageLoading() {
@@ -74,6 +85,7 @@ function showChatMessage(className, text) {
     message.textContent = text;
     chatHistory.appendChild(message);
     chatHistory.scrollTop = chatHistory.scrollHeight;
+    ensurePopupInViewport();
 }
 
 function startChatResponse() {
@@ -83,6 +95,7 @@ function startChatResponse() {
     activeAssistantMessage.textContent = 'Đang tìm câu trả lời...';
     chatHistory.appendChild(activeAssistantMessage);
     chatHistory.scrollTop = chatHistory.scrollHeight;
+    ensurePopupInViewport();
 }
 
 function appendChatResponseToken(text) {
@@ -92,6 +105,7 @@ function appendChatResponseToken(text) {
     }
     activeAssistantMessage.textContent += text;
     chatHistory.scrollTop = chatHistory.scrollHeight;
+    ensurePopupInViewport();
 }
 
 function finishChatResponse() {
@@ -100,14 +114,25 @@ function finishChatResponse() {
 }
 
 function showChatResponseError(error) {
+    const errorCode = error?.message || 'RAG_STREAM_ERROR';
+    const friendlyMessages = {
+        GEMINI_API_KEY_REQUIRED: 'Bạn chưa thiết lập khóa AI. Hãy mở phần Cài đặt để nhập khóa trước khi hỏi đáp nhé.',
+        RAG_STREAM_TIMEOUT: 'Thời gian phản hồi quá lâu. Bạn hãy thử gửi lại câu hỏi nhé.',
+        RAG_CONNECTION_CLOSED: 'Kết nối bị gián đoạn khi đang trả lời. Bạn hãy thử hỏi lại nhé.',
+        RAG_CONNECTION_FAILED: 'Chưa kết nối được với dịch vụ HoverAI trên máy. Hãy kiểm tra xem ứng dụng đã bật chưa.',
+        RAG_QUESTION_EMPTY: 'Bạn hãy nhập nội dung câu hỏi trước khi gửi nhé.',
+    };
+    const displayText = friendlyMessages[errorCode] || 'Chưa thể trả lời câu hỏi lúc này. Vui lòng thử lại sau ít giây.';
+
     if (activeAssistantMessage) {
-        activeAssistantMessage.textContent = `Không thể nhận câu trả lời: ${error.message || 'RAG_STREAM_ERROR'}`;
+        activeAssistantMessage.textContent = displayText;
         activeAssistantMessage.className = 'chat-msg msg-ai chat-error';
     } else {
-        showChatMessage('msg-ai chat-error', `Không thể nhận câu trả lời: ${error.message || 'RAG_STREAM_ERROR'}`);
+        showChatMessage('msg-ai chat-error', displayText);
     }
     activeAssistantMessage = null;
     setChatEnabled(true);
+    ensurePopupInViewport();
 }
 
 function isInsidePopup(target) {

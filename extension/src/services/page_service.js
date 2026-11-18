@@ -8,7 +8,7 @@ async function extractTargetLinkContent(linkData) {
                 {
                     type: 'hoverai-api-request',
                     path: '/api/extract-content',
-                    body: Object.assign({ url: linkData.href }, llmConfig),
+                    body: Object.assign({ url: sanitizeExtractUrl(linkData.href) }, llmConfig),
                 },
                 (apiResponse) => {
                     clearTimeout(timeoutId);
@@ -27,7 +27,7 @@ async function extractTargetLinkContent(linkData) {
                 return;
             }
 
-            const finalUrl = htmlResponse.finalUrl || linkData.href;
+            const finalUrl = sanitizeExtractUrl(htmlResponse.finalUrl || linkData.href);
             chrome.runtime.sendMessage(
                 {
                     type: 'hoverai-api-request',
@@ -35,7 +35,7 @@ async function extractTargetLinkContent(linkData) {
                     body: Object.assign(
                         {
                             url: finalUrl,
-                            html: htmlResponse.html,
+                            html: htmlResponse.html.slice(0, PAGE_HTML_MAX_CHARS),
                             page_title: '',
                         },
                         llmConfig,
@@ -57,15 +57,14 @@ async function extractTargetLinkContent(linkData) {
 
 async function extractCurrentPageContent() {
     const llmConfig = await storageGetLlmConfig();
-    const rawUrl = window.location.href || '';
-    const safeUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : 'http://localhost/local-page';
+    const safeUrl = sanitizeExtractUrl(window.location.href || '');
     return fetchJson(
         '/api/extract-content-from-html',
         Object.assign(
             {
                 url: safeUrl,
-                html: document.documentElement.outerHTML,
-                page_title: document.title,
+                html: document.documentElement.outerHTML.slice(0, PAGE_HTML_MAX_CHARS),
+                page_title: (document.title || '').slice(0, ANCHOR_TEXT_MAX_CHARS),
             },
             llmConfig,
         ),
@@ -73,27 +72,41 @@ async function extractCurrentPageContent() {
     );
 }
 
-// FR4.1: Fire-and-forget — index extracted content into ChromaDB for RAG Q&A.
-// Called after every successful content extraction so the user can immediately ask questions.
-function indexDocumentForRag(content) {
-    if (!content?.text || !content?.url) return;
-    const rawUrl = content.url;
-    const safeUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : 'http://localhost/local-page';
-    if (indexedContentUrls.has(safeUrl)) return;
+// FR4.1: Index extracted content (title + summary + text) into ChromaDB for RAG Q&A.
+// Returns and tracks activeRagIndexPromise so chat waits if indexing is still in flight.
+function indexDocumentForRag(content, forceReindex = false) {
+    const hasText = Boolean(content?.text && content.text.trim());
+    const hasSummary = Boolean(content?.summary && content.summary.trim());
+    if (!content?.url || (!hasText && !hasSummary)) return Promise.resolve();
+
+    const safeUrl = sanitizeExtractUrl(content.url);
+    if (forceReindex) indexedContentUrls.delete(safeUrl);
+    if (indexedContentUrls.has(safeUrl)) return activeRagIndexPromise;
+
+    const parts = [];
+    if (content.title) parts.push(`Tiêu đề: ${content.title}`);
+    if (hasSummary) parts.push(`Tóm tắt:\n${content.summary.trim()}`);
+    if (hasText) parts.push(`Nội dung:\n${content.text.trim()}`);
+    const combinedText = parts.join('\n\n').slice(0, RAG_INDEX_MAX_CHARS);
+
     indexedContentUrls.add(safeUrl);
-    chrome.runtime.sendMessage({
-        type: 'hoverai-api-request',
-        path: '/api/rag/add-documents',
-        body: {
-            url: safeUrl,
-            text: content.text.slice(0, RAG_INDEX_MAX_CHARS),
-            title: content.title || '',
-            content_type: content.content_type || 'article',
-        },
-    }, (response) => {
-        if (chrome.runtime.lastError || !response?.ok) {
-            indexedContentUrls.delete(safeUrl);
-            console.warn('HoverAI RAG indexing failed:', response?.error || chrome.runtime.lastError?.message);
-        }
+    activeRagIndexPromise = new Promise((resolve) => {
+        chrome.runtime.sendMessage({
+            type: 'hoverai-api-request',
+            path: '/api/rag/add-documents',
+            body: {
+                url: safeUrl,
+                text: combinedText,
+                title: content.title || '',
+                content_type: content.content_type || 'article',
+            },
+        }, (response) => {
+            if (chrome.runtime.lastError || !response?.ok) {
+                indexedContentUrls.delete(safeUrl);
+                console.warn('HoverAI RAG indexing failed:', response?.error || chrome.runtime.lastError?.message);
+            }
+            resolve();
+        });
     });
+    return activeRagIndexPromise;
 }

@@ -96,7 +96,7 @@
         </div>
 
         <div class="settings-card">
-          <h2 class="card-title">🧠 Cấu hình Mô hình AI & API Key (Multi-Model BYOK)</h2>
+          <h2 class="card-title">🧠 Cấu hình Mô hình AI & Khóa kết nối (API Key)</h2>
           <p class="card-desc">
             Tùy chọn nhà cung cấp AI, tên model bất kỳ và API Key của riêng bạn.
             Thông tin cấu hình được lưu cục bộ trên trình duyệt của bạn, đảm bảo quyền riêng tư.
@@ -118,21 +118,21 @@
             </div>
 
             <div class="form-field">
-              <label for="llm-model">Tên Model (có thể chọn gợi ý hoặc tự nhập model bất kỳ)</label>
+              <label for="llm-model-select">Tên Model</label>
+              <select id="llm-model-select" class="settings-select"></select>
               <input
                 type="text"
                 id="llm-model"
                 class="api-key-field"
-                list="llm-model-suggestions"
-                placeholder="VD: gemini-3.5-flash-lite, gpt-4o-mini, claude-3-5-haiku-latest..."
+                style="display:none; margin-top:6px;"
+                placeholder="Nhập tên model tùy chỉnh (VD: gpt-4.1-nano, qwen2.5:14b)..."
                 autocomplete="off"
                 spellcheck="false"
               />
-              <datalist id="llm-model-suggestions"></datalist>
             </div>
 
             <div class="form-field form-field-full">
-              <label for="llm-base-url">Base URL / Endpoint (để trống sẽ dùng URL chuẩn của nhà cung cấp)</label>
+              <label for="llm-base-url">Địa chỉ máy chủ tùy chỉnh (tùy chọn nâng cao — để trống nếu dùng mặc định)</label>
               <input
                 type="text"
                 id="llm-base-url"
@@ -169,13 +169,54 @@
         </div>
 
         <div class="settings-card">
+          <h2 class="card-title">⌨️ Phím tắt Kích hoạt (Hover Trigger)</h2>
+          <p class="card-desc">
+            Chọn phím giữ kèm khi di chuột lên liên kết (hữu ích trên macOS nếu phím Alt/Option trùng thao tác tải file của trình duyệt).
+          </p>
+
+          <div class="settings-grid">
+            <div class="form-field">
+              <label for="hover-trigger-mode">Phím kích hoạt khi rê chuột</label>
+              <select id="hover-trigger-mode" class="settings-select">
+                <option value="alt">Alt / Option + Hover (Mặc định)</option>
+                <option value="ctrl">Ctrl + Hover</option>
+                <option value="shift">Shift + Hover</option>
+                <option value="meta">Cmd (⌘) / Windows + Hover</option>
+                <option value="alt_shift">Alt + Shift + Hover</option>
+                <option value="ctrl_shift">Ctrl + Shift + Hover</option>
+                <option value="custom">✏️ Phím tự chọn khác...</option>
+              </select>
+            </div>
+
+            <div class="form-field" id="hover-custom-key-field" style="display:none;">
+              <label for="hover-custom-key">Phím tự chọn (nhấn vào ô rồi bấm 1 phím)</label>
+              <input
+                type="text"
+                id="hover-custom-key"
+                class="api-key-field"
+                readonly
+                placeholder="Nhấn vào đây rồi bấm phím bất kỳ..."
+                autocomplete="off"
+                spellcheck="false"
+              />
+            </div>
+          </div>
+
+          <div class="storage-actions">
+            <button id="hover-trigger-save" class="btn btn-primary">💾 Lưu phím kích hoạt</button>
+            <button id="hover-trigger-reset" class="btn btn-secondary">↺ Về mặc định (Alt)</button>
+          </div>
+          <div id="hover-trigger-status" class="status-msg" style="display:none;"></div>
+        </div>
+
+        <div class="settings-card">
           <h2 class="card-title">🗄 Dữ liệu & Lưu trữ</h2>
           <p class="card-desc">
             HoverAI lưu tối đa <strong id="max-sessions-display">100</strong> phiên gần nhất trên máy của bạn.
             Dữ liệu không được đồng bộ lên máy chủ.
           </p>
           <div class="storage-actions">
-            <button id="export-btn" class="btn btn-secondary">⬇ Xuất JSON</button>
+            <button id="export-btn" class="btn btn-secondary">⬇ Tải lịch sử về máy</button>
             <button id="clear-storage-btn" class="btn btn-danger-outline">🗑 Xóa toàn bộ dữ liệu</button>
           </div>
           <div id="storage-status" class="status-msg" style="display:none;"></div>
@@ -185,9 +226,10 @@
           <h2 class="card-title">ℹ️ Thông tin</h2>
           <table class="info-table">
             <tr><td>Phiên bản</td><td><strong>1.0.0</strong></td></tr>
-            <tr><td>Lưu trữ</td><td><strong>Chrome Local Storage</strong></td></tr>
-            <tr><td>AI Engine đang chọn</td><td><strong id="info-ai-engine">Google Gemini (gemini-3.5-flash-lite)</strong></td></tr>
-            <tr><td>Vector DB</td><td><strong>ChromaDB (local)</strong></td></tr>
+            <tr><td>Lưu trữ</td><td><strong>Trên trình duyệt của bạn</strong></td></tr>
+            <tr><td>Mô hình AI đang dùng</td><td><strong id="info-ai-engine">Google Gemini (gemini-3.5-flash-lite)</strong></td></tr>
+            <tr><td>Phím kích hoạt Hover</td><td><strong id="info-hover-trigger">Alt / Option + Hover</strong></td></tr>
+            <tr><td>Bộ nhớ tìm kiếm</td><td><strong>Lưu cục bộ trên máy</strong></td></tr>
           </table>
         </div>
       </section>

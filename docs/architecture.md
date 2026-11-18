@@ -1,791 +1,625 @@
-# HoverAI — Tài liệu Thiết kế Kiến trúc Hệ thống
+# HoverAI — Tài liệu Kiến trúc Hệ thống
 
-> **Phiên bản mục tiêu:** 2.0.0 (full 5 modules)
-> **Cập nhật:** 2026-10-20
-> **Trạng thái triển khai:** Module 1–3 ✅ | Module 4 ✅ | Module 5 FR5.1 ✅ | Module 5 FR5.2 ❌
-
----
-
-## 1. Tầm nhìn hệ thống
-
-HoverAI là một **trợ lý duyệt web thông minh** hoạt động hoàn toàn trên máy cục bộ, theo mô hình **Privacy-First / BYOK (Bring Your Own Key)**:
-
-- **Không có server trung tâm** — backend chạy tại `localhost:8000`, dữ liệu không đi ra ngoài
-- **Không lưu API key phía backend** — key đi kèm mỗi request từ extension
-- **100% local knowledge base** — lịch sử hội thoại lưu trong `chrome.storage.local`
-- **Kích hoạt tự nhiên** — Alt + Hover trên bất kỳ link nào
+> **Phiên bản báo cáo:** 2.1.0  
+> **Cập nhật:** 2026-11-18  
+> **Phạm vi triển khai:** Module 1 (UI & Sự kiện) ✅ | Module 2 (Bảo mật Liên kết) ✅ | Module 3 (Trích xuất, Kiểm chứng Giật tít & Tóm tắt Nội dung — không bao gồm Deep Scan Audio) ✅ | Module 4 (Hỏi đáp Ngữ cảnh RAG) ✅ | Module 5 (Quản lý Tri thức & Dashboard Multi-Model BYOK) ✅
 
 ---
 
-## 2. Kiến trúc tổng thể (Target Architecture)
+## 1. Tầm nhìn & Phân loại Kiến trúc Hệ thống
 
-Sơ đồ dưới đây thể hiện **hệ thống đầy đủ theo thiết kế** bao gồm cả các phần chưa implement:
+### 1.1 Định hướng hệ thống
+
+**HoverAI** là một **trợ lý phân tích, kiểm chứng thông tin, tóm tắt và hỏi đáp liên kết web thông minh**, hoạt động theo mô hình **Privacy-First / Local-First** và **Multi-Provider BYOK (Bring Your Own Key)**:
+
+- **Vận hành cục bộ (Local Execution):** Toàn bộ backend xử lý, mô hình embedding và cơ sở dữ liệu vector đều chạy trực tiếp trên máy người dùng (`127.0.0.1:8000`).
+- **Không lưu trữ tập trung trên đám mây:** Không có máy chủ trung tâm, không tài khoản người dùng, không thu thập dữ liệu duyệt web.
+- **Tri thức phi tập trung & Cô lập khóa API:** Lịch sử phân tích và cấu hình AI (hỗ trợ Gemini, OpenAI, Anthropic Claude, DeepSeek, Groq, OpenRouter, Ollama local hoặc Custom OpenAI-compatible) được lưu cục bộ trong `chrome.storage.local`. Chuỗi API key chỉ được đọc và gắn vào request bởi Background Service Worker, không lộ vào bộ nhớ tab web (Content Script).
+- **Phân tích theo ngữ cảnh tức thời:** Người dùng giữ `Alt + Hover` vào bất kỳ liên kết nào để xem đánh giá an toàn, cảnh báo giật tít/đánh tráo khái niệm, bản tóm tắt tiếng Việt và hỏi đáp trực tiếp trên nội dung vừa trích xuất.
+
+### 1.2 Kiến trúc của dự án thuộc loại kiến trúc nào?
+
+Ở các góc độ thiết kế khác nhau, HoverAI kết hợp 3 mô hình kiến trúc chính:
+
+| Góc độ | Mô hình Kiến trúc | Thể hiện thực tế trong HoverAI |
+|---|---|---|
+| **Kiến trúc triển khai (System Architecture)** | **Local Client–Server kết hợp Extension Proxy (Privacy-First)** | **Client** là Chrome Extension (Manifest V3) đóng vai trò giao diện hiển thị, lưu trữ tri thức cục bộ và **Service Worker Proxy** để vượt rào cản CORS/CSP đồng thời cô lập API key khỏi tab web; **Server** là FastAPI Backend chạy cục bộ trên máy người dùng, tích hợp Vector DB nội bộ và giao tiếp hai chiều với các nhà cung cấp AI / bảo mật bên ngoài hoặc Ollama cục bộ khi cần. |
+| **Kiến trúc Backend (Application Architecture)** | **Kiến trúc Phân tầng (Layered Architecture) kết hợp API Gateway Pattern & Processing Pipeline** | Chia thành 4 tầng tách biệt: **HTTP Adapter Layer ↔ Schema Validation Layer ↔ Business Service Layer ↔ API Gateway Layer**, cùng **Configuration Layer** cắt ngang. Dữ liệu đi xuống để xử lý và đi ngược lên để trả JSON/SSE về Client. Mọi SDK/API ngoài (bao gồm cổng LLM đa nhà cung cấp) được cô lập hoàn toàn trong tầng Gateway; các bộ trích xuất vận hành theo chuỗi dự phòng (**Pipeline / Chain of Responsibility**). |
+| **Kiến trúc Frontend (Extension Architecture)** | **Kiến trúc 3 lớp (Controller – View – Service) + Service Worker Proxy + Event-Driven** | Tách rạch ròi giữa **Base Layer** (hằng số, trạng thái & hàm thuần), **Service Layer** (giao tiếp Proxy & Storage), **View Layer** (cập nhật DOM hiển thị kết quả, giữ popup trong viewport) và **Controller Layer** (điều phối sự kiện hai chiều: nhận tương tác → gọi Service nhận kết quả → cập nhật View & lưu lịch sử). |
+
+---
+
+## 2. Kiến trúc Tổng thể Hệ thống
+
+Sơ đồ dưới đây thể hiện đầy đủ **luồng yêu cầu đi vào (Request)** và **luồng dữ liệu/kết quả trả về (Response / SSE Stream / Local Storage)** giúp người dùng nhìn thấy đánh giá an toàn, bản tóm tắt, câu trả lời chat và lịch sử tri thức:
 
 ```mermaid
 flowchart TD
-    subgraph Browser["🌐 Chrome Browser"]
+    User(["Người dùng\n(Alt+Hover / Click Icon / Chat / Xem Lịch sử)"])
+
+    subgraph Browser["Trình duyệt Chrome (Client)"]
         subgraph Extension["Chrome Extension (Manifest V3)"]
             direction TB
-            subgraph FE_View["View Layer"]
-                PopupView["popup_view.js\nHTML injection\nDOM refs\nsetLoadingState()"]
-                ResultView["result_view.js\nshowSecurityResult()\nshowContentResult()\nshowDeepScanResult()"]
+            subgraph FE_View["Lớp Giao diện (View Layer)"]
+                PopupView["Khung Popup Nổi\n(Cuộn nội bộ, Tự giữ trong Viewport, Chat Streaming)"]
+                ResultView["Bộ Hiển thị Kết quả\n(An toàn, Cảnh báo Giật tít, Tóm tắt, Lỗi)"]
             end
-            subgraph FE_Ctrl["Controller Layer"]
-                AnalysisCtrl["analysis_controller.js\nanalyzeHoveredLink()\nanalyzeCurrentPage()\nenrichShopeeResult()"]
-                InteractionCtrl["interaction_controller.js\nEvent listeners\nhandleChat()\nhandleDeepScan()"]
+
+            subgraph FE_Ctrl["Lớp Điều phối (Controller Layer)"]
+                InteractionCtrl["Bộ điều phối Tương tác\n(Phím kích hoạt Hover tùy chỉnh, Chờ Index RAG & Gửi Chat, Mở Lịch sử)"]
+                AnalysisCtrl["Bộ điều phối Phân tích\n(Hover Link, Trang hiện tại, Làm giàu TMĐT & RAG)"]
             end
-            subgraph FE_Svc["Service Layer"]
-                BackendSvc["backend_service.js\nfetchJson()\ncheckSecurity()"]
-                PageSvc["page_service.js\nextractTargetLinkContent()\nextractCurrentPageContent()"]
-                ShopSvc["shop_service.js\nfetchShopeeProduct()"]
-                DeepScanSvc["deepscan_service.js\nstartDeepScan()\nlong-lived port"]
-                StorageSvc["storage_service.js\nSession metadata schema\nSession quota"]
-                RagChatSvc["rag_service.js\nSSE chat stream\nToken callbacks"]
+
+            subgraph FE_Svc["Lớp Dịch vụ (Service Layer)"]
+                SecSvc["Dịch vụ Kiểm tra Bảo mật\n(Safe Browsing + Phishing)"]
+                ContentSvc["Dịch vụ Trích xuất & Nạp RAG\n(Lấy nội dung + Auto-index Tiêu đề/Tóm tắt/Văn bản)"]
+                EcomSvc["Dịch vụ Làm giàu Dữ liệu TMĐT\n(Truy vấn sản phẩm qua Cookie + Gọi tóm tắt bổ sung)"]
+                StorageSvc["Dịch vụ Phiên & Trạng thái AI\n(Đọc/Ghi 100 phiên & Hỏi cờ Configured từ SW)"]
+                RagChatSvc["Dịch vụ Hội thoại RAG Streaming\n(Long-lived Port + Ready Handshake)"]
             end
-            subgraph FE_Base["Base Layer"]
-                Config["config.js\nConstants & timeouts\nState variables\nDOM refs"]
-                Utils["utils.js\nextractAndNormalizeURL()\ncalculateSmartPosition()\ngetSiteName()"]
+
+            subgraph FE_Base["Lớp Nền tảng (Base Layer)"]
+                FEConfig["Cấu hình & Trạng thái Toàn cục\n(Hằng số, Timeout, Biến phiên, Phím kích hoạt Hover, Promise RAG)"]
+                FEUtils["Tiện ích Xử lý URL & Định vị\n(Rút gọn URL, Clamp Viewport, Đối chiếu Phím kích hoạt, Nhận diện Site)"]
             end
-            ServiceWorker["background.js ★\nAPI proxy (whitelist)\nDeep Scan long-lived port\nIcon click handler"]
-            Dashboard["Dashboard ❌\nHistory list & search\nFilter & export\nAPI Key configuration"]
-            LocalStorage["Local Storage ✅\nSessions: URL, title, summary\nTimestamps, content type"]
+
+            SWProxy["Service Worker Proxy\n(Whitelist 7 API, Gắn BYOK Key cô lập, Fetch với Cookie,\nLong-lived Port SSE, Mở Dashboard)"]
+            Dashboard["Bảng điều khiển Tri thức (Options Dashboard)\n(Lịch sử, Tìm kiếm, Lọc, Xóa, Xuất JSON, Multi-Model BYOK, Phím Hover)"]
+            LocalStore["Bộ nhớ Cục bộ Trình duyệt\n(chrome.storage.local)"]
         end
     end
 
-    subgraph Backend["⚙️ FastAPI Backend (127.0.0.1:8000)"]
+    subgraph Backend["FastAPI Backend Cục bộ (127.0.0.1:8000)"]
         direction TB
-        subgraph Models["Models — Pydantic Validation"]
-            CoreModels["Core Models\nBase request/response"]
-            SecurityModels["Security Models\nURL Safety, Phishing"]
-            ContentModels["Content Models\nArticle, Product, Video"]
-            RAGModels["RAG Models ✅\nRagDocumentRequest/Response"]
+        subgraph Routers["Tầng Tiếp nhận & Phản hồi HTTP (Routers)"]
+            SecRouter["Cổng HTTP Bảo mật"]
+            ContentRouter["Cổng HTTP Trích xuất Nội dung"]
+            RagRouter["Cổng HTTP & SSE RAG"]
         end
 
-        subgraph Routes["Routes — HTTP Adapters"]
-            SecurityAPI["Security API\n/api/check-url-safety\n/api/check-phishing"]
-            ContentAPI["Content API\n/api/extract-content\n/api/extract-content-from-html\n/api/extract-product\n/api/summarize-from-metadata"]
-            DeepScanAPI["Deep Scan API\n/api/deepscan-audio"]
-            RAGAPI["RAG API ✅\n/api/rag/add-documents\n/api/rag/query\n/api/rag/ask (SSE)"]
+        subgraph Schemas["Tầng Kiểm định Dữ liệu Vào/Ra (Schemas)"]
+            CoreSchema["Lược đồ Chung\n(Health, Base Response)"]
+            SecSchema["Lược đồ Bảo mật\n(URL Safety, Phishing)"]
+            ContentSchema["Lược đồ Nội dung\n(Article, Product, Video)"]
+            RagSchema["Lược đồ RAG\n(Add Document, Query, Ask)"]
         end
 
-        subgraph Services["Services — Business Logic"]
-            subgraph Sec["Security Services"]
-                URLSafety["URL Safety Service\nTTL Cache 1h"]
-                PhishingDetector["Phishing Detector\nDomain mismatch check"]
+        subgraph Services["Tầng Nghiệp vụ (Business Services)"]
+            subgraph SecDomain["Nghiệp vụ An ninh"]
+                UrlSafetySvc["Dịch vụ Kiểm tra URL An toàn\n(TTL Cache 1 giờ, Fail-closed)"]
+                PhishingSvc["Bộ Phát hiện Giả mạo Tên miền\n(So khớp Domain & Alias)"]
             end
-            subgraph Disp["Dispatch Services"]
-                ContentClassifier["Content Classifier\nURL → ContentType\n(VIDEO/PRODUCT/ARTICLE)"]
-                ContentDispatcher["Content Dispatcher\nOrchestrate: classify → extract → summarize"]
+
+            subgraph DispatchDomain["Nghiệp vụ Phân loại & Điều phối"]
+                ClassifierSvc["Bộ Phân loại Nội dung\n(Video / Sản phẩm / Bài viết)"]
+                DispatcherSvc["Bộ Điều phối Xử lý Trung tâm\n(Classify -> Extract -> Summarize)"]
             end
-            subgraph Ext["Extraction Services"]
-                ArticleExtractor["Article Extractor\naiohttp → Trafilatura\n→ Newspaper3k → Jina"]
-                ProductExtractor["Product Extractor\nJSON-LD → OG → Microdata\n→ H1 → Jina (5 layers)"]
-                VideoExtractor["Video Extractor\nyoutube-transcript-api\n→ oEmbed → OG fallback"]
-                AudioExtractor["Audio Extractor\nyt-dlp audio download\nTemp file management"]
+
+            subgraph ExtractDomain["Nghiệp vụ Trích xuất Nội dung"]
+                ArticleExt["Bộ Trích xuất Bài viết\n(Trafilatura -> Newspaper3k -> Jina -> DOM Fallback)"]
+                ProductExt["Bộ Trích xuất Sản phẩm\n(5 lớp HTML/Jina + Lọc tiêu đề sàn & URL Slug Shopee)"]
+                VideoExt["Bộ Trích xuất Video\n(YouTube Transcript -> oEmbed -> OG)"]
             end
-            subgraph Sum["Summarization Services"]
-                ArticleSummarizer["Article Summarizer\nGemini: Vietnamese title\n+ 3 key bullet points"]
-                ProductSummarizer["Product Summarizer\nGemini: Vietnamese name\n+ feature highlights"]
-                VideoSummarizer["Video Summarizer\nPrompt: transcript\n> description > title-only"]
-                AudioAnalyzer["Audio Analyzer\nGemini Files API\nUpload + timestamp analysis"]
+
+            subgraph AIProcessing["Nghiệp vụ Tóm tắt & Kiểm chứng AI"]
+                ArticleSum["Bộ Tóm tắt & Kiểm chứng Bài viết\n(Tóm tắt + Phát hiện Giật tít / Đánh tráo khái niệm)"]
+                ProductSum["Bộ Tóm tắt Sản phẩm"]
+                VideoSum["Bộ Tóm tắt Video\n(Từ Phụ đề / Dự đoán Metadata)"]
+                PromptMgr["Kho Mẫu Prompt & Heuristic Giật tít"]
+                RespParser["Bộ Phân tích Phản hồi AI Tập trung\n(Tách Marker, Cảnh báo & Bullet -, *, •)"]
             end
-            subgraph Parsers["Parsers"]
-                GeminiParser["gemini_parser.py\nparse_title_and_bullets()\nparse_audio_response()"]
-            end
-            subgraph Prompts["Prompts"]
-                ArticlePrompt["article_prompts.py"]
-                ProductPrompt["product_prompts.py"]
-                VideoPrompt["video_prompts.py\n3 build functions"]
-                AudioPrompt["audio_prompts.py"]
-            end
-            subgraph RAGSvc["RAG Services 🟡"]
-                TextChunker["Text Chunker ✅\nSplit 512 tokens\n10% overlap"]
-                Embedder["Embedder ✅\nsentence-transformers\nall-MiniLM-L6-v2"]
-                VectorStore["Vector Store ✅\nChromaDB CRUD\nPersist to disk"]
-                RAGPipeline["RAG Pipeline ✅\nRetrieve top-3 chunks\nReturn relevance scores"]
-                StreamingService["Streaming Service ✅\nServer-Sent Events\nGemini streaming mode"]
+
+            subgraph RagDomain["Nghiệp vụ Hỏi đáp Ngữ cảnh (RAG)"]
+                ChunkerSvc["Bộ Phân mảnh Văn bản\n(512 token, Overlap 10 phần trăm)"]
+                RagPipeline["Bộ Điều phối RAG\n(Index, Semantic Retrieval, Stream Answer)"]
             end
         end
 
-        subgraph Config["Config Layer"]
-            AppConfig["config.py\nGeminiConfig\nExtractionConfig\nDeepScanConfig\nSafetyConfig\nRagConfig\n(pydantic-settings)"]
+        subgraph ConfigLayer["Tầng Cấu hình Tập trung"]
+            SettingsMgr["Trình Quản lý Cấu hình\n(Pydantic Settings đọc từ Biến môi trường)"]
         end
 
-        subgraph Gateway["API Gateway Layer"]
-            GeminiGW["gemini_gateway.py\nText + streaming generation\nAudio upload + analysis\nFallback model chain"]
-            SafeBrowsingGW["safebrowsing_gateway.py\ncheck_url()"]
-            ReaderGW["reader_gateway.py\nfetch_jina_markdown()\nparse_title_from_markdown()"]
-            TranscriptGW["transcript_gateway.py\nfetch_transcript()\nFull fallback chain"]
-            PageGW["page_gateway.py\nfetch_html()\nHTTP page transport"]
-            VideoGW["video_gateway.py\nfetch_oembed()\nfetch_og_metadata()"]
-            YtDlpGW["ytdlp_gateway.py\nAudio/video download\nMetadata + cleanup"]
-            EmbedderGW["embedder_gateway.py\nSentenceTransformer\nLazy model loading"]
-            ChromaGW["chroma_gateway.py\nPersistentClient\nUpsert + query"]
+        subgraph Gateways["Tầng Cổng Kết nối Ngoài (API Gateways)"]
+            GeminiGW["Cổng LLM Đa nhà cung cấp\n(Gemini, OpenAI, Claude, DeepSeek, Groq, OpenRouter, Ollama)"]
+            SafeGW["Cổng Google Safe Browsing"]
+            ReaderGW["Cổng Jina Reader\n(Render SPA thành Markdown)"]
+            TranscriptGW["Cổng YouTube Transcript"]
+            PageGW["Cổng Tải Trang HTML"]
+            VideoMetaGW["Cổng Metadata Video\n(oEmbed & OpenGraph)"]
+            EmbedGW["Cổng Mô hình Embedding Cục bộ\n(Lazy Load Thread-safe)"]
+            ChromaGW["Cổng Kho Vector Cục bộ\n(ChromaDB Persistent Client)"]
         end
 
-        subgraph DataLayer["Data Layer"]
-            ChromaDB_Local["ChromaDB ✅\nLocal vector store"]
-        end
+        VectorDB["Kho Dữ liệu Vector Cục bộ\n(ChromaDB trên ổ đĩa)"]
     end
 
-    subgraph External["☁️ External Services"]
+    subgraph External["Dịch vụ Bên ngoài & AI"]
         SafeBrowsingAPI["Google Safe Browsing API v4"]
-        GeminiAPI["Google Gemini API\n(gemini-3.5-flash-lite/flash)\nText + Audio analysis"]
-        JinaReader["Jina Reader\nr.jina.ai\nJS rendering as service"]
-        YouTubeTranscript["YouTube Transcript API\n(no API key needed)"]
-        YtDlp["yt-dlp\n(local library)\nAudio/video download"]
-        PublicWeb["Public web pages\nHTML + oEmbed metadata"]
-        SentenceTransformers["sentence-transformers ✅\n(local model)\nall-MiniLM-L6-v2"]
+        GeminiAPI["Nhà cung cấp LLM\n(Gemini, OpenAI, Claude, DeepSeek, Groq, OpenRouter, Ollama)"]
+        JinaAPI["Jina Reader Service"]
+        YouTubeAPI["YouTube Transcript Service"]
+        PublicWeb["Trang Web Công khai & API oEmbed"]
+        LocalEmbedModel["Mô hình Embedding Cục bộ\n(all-MiniLM-L6-v2)"]
     end
 
-    %% Frontend internal flow
-    InteractionCtrl -->|"event"| AnalysisCtrl
-    AnalysisCtrl -->|"call"| BackendSvc
-    AnalysisCtrl -->|"call"| PageSvc
-    AnalysisCtrl -->|"call"| ShopSvc
-    InteractionCtrl -->|"call"| DeepScanSvc
-    InteractionCtrl -->|"ask question"| RagChatSvc
-    AnalysisCtrl -->|"render"| ResultView
-    InteractionCtrl -->|"render"| ResultView
-    ResultView -->|"update"| PopupView
-    BackendSvc & PageSvc & DeepScanSvc & RagChatSvc -->|"sendMessage / connect"| ServiceWorker
+    %% User <-> Extension UI & Controllers (2 chiều: thao tác & hiển thị kết quả)
+    User -->|"1. Alt+Hover / Nhấn Icon / Gửi câu hỏi"| InteractionCtrl
+    InteractionCtrl -->|"2. Điều phối phân tích"| AnalysisCtrl
+    AnalysisCtrl -->|"3. Trả kết quả An toàn & Tóm tắt"| ResultView
+    InteractionCtrl -->|"4. Đẩy từng token trả lời Chat"| ResultView
+    ResultView -->|"5. Cập nhật DOM"| PopupView
+    PopupView -->|"6. Hiển thị An toàn, Tóm tắt & Chat"| User
+    InteractionCtrl -->|"Nhấn Lịch sử -> Mở tab"| SWProxy
+    SWProxy -->|"Mở trang quản trị"| Dashboard
+    User <-->|"Xem, Tìm kiếm, Lọc, Xóa, Xuất JSON, API Key"| Dashboard
 
-    %% SW → Backend
-    ServiceWorker -->|"POST http://127.0.0.1:8000/*"| Routes
-    ServiceWorker -->|"result"| DeepScanSvc
-    ServiceWorker -->|"SSE token events"| RagChatSvc
+    %% Controller <-> Service (2 chiều: gọi & nhận dữ liệu trả về)
+    AnalysisCtrl <-->|"Kiểm tra bảo mật"| SecSvc
+    AnalysisCtrl <-->|"Trích xuất & Nạp RAG"| ContentSvc
+    AnalysisCtrl <-->|"Làm giàu TMĐT"| EcomSvc
+    AnalysisCtrl <-->|"Lưu & đọc metadata phiên"| StorageSvc
+    InteractionCtrl <-->|"Gửi câu hỏi / Nhận token SSE"| RagChatSvc
 
-    %% Config applies to all layers
-    AppConfig -.->|"settings.*"| Routes
-    AppConfig -.->|"settings.*"| Services
-    AppConfig -.->|"settings.*"| Gateway
+    %% Storage <-> LocalStore & SWProxy (2 chiều — Key cô lập tại SW & Dashboard)
+    StorageSvc <-->|"Upsert / Đọc phiên"| LocalStore
+    StorageSvc <-->|"Hỏi cờ đã cấu hình AI (không nhận Key)"| SWProxy
+    SWProxy <-->|"Đọc cấu hình & API Key khi gửi Request"| LocalStore
+    Dashboard <-->|"Đọc / Tìm / Xóa phiên & Lưu Cấu hình Multi-Model"| LocalStore
 
-    %% Models ↔ Routes
-    Models -->|"validate request"| Routes
-    Routes -->|"serialize response"| Models
+    %% Base Layer cung cấp config & utils
+    FEConfig -.-> FE_Svc & FE_View & FE_Ctrl
+    FEUtils -.-> FE_Ctrl
 
-    %% Routes → Services
-    SecurityAPI --> URLSafety
-    SecurityAPI --> PhishingDetector
-    ContentAPI --> ContentDispatcher
-    DeepScanAPI --> AudioExtractor
-    DeepScanAPI --> AudioAnalyzer
+    %% Services <-> Service Worker Proxy <-> Backend (2 chiều: Request đi & Response/SSE về)
+    SecSvc & ContentSvc & EcomSvc <-->|"Short Message: Request / JSON Response"| SWProxy
+    RagChatSvc <-->|"Long-lived Port: Câu hỏi / SSE Tokens"| SWProxy
+    SWProxy <-->|"Fetch với Cookie trình duyệt"| PublicWeb
+    SWProxy <-->|"HTTP POST Request / JSON & SSE Response"| Routers
 
-    %% Services → Parsers & Prompts
-    ArticleSummarizer --> GeminiParser
-    ProductSummarizer --> GeminiParser
-    VideoSummarizer --> GeminiParser
-    AudioAnalyzer --> GeminiParser
-    ArticleSummarizer --> ArticlePrompt
-    ProductSummarizer --> ProductPrompt
-    VideoSummarizer --> VideoPrompt
-    AudioAnalyzer --> AudioPrompt
+    %% Backend: Routers <-> Schemas <-> Services (2 chiều)
+    Routers <-->|"Validate Input / Serialize Output"| Schemas
+    SecRouter <-->|"Kiểm tra URL & Phishing"| SecDomain
+    ContentRouter <-->|"Điều phối & Trả nội dung tóm tắt"| DispatcherSvc
+    RagRouter <-->|"Nạp / Truy vấn / Stream câu trả lời"| RagPipeline
 
-    %% Services → Gateway
-    URLSafety --> SafeBrowsingGW
-    ArticleExtractor --> ReaderGW
-    ProductExtractor --> ReaderGW
-    VideoExtractor --> TranscriptGW
-    ArticleExtractor --> PageGW
-    ProductExtractor --> PageGW
-    VideoExtractor --> VideoGW
-    ArticleSummarizer --> GeminiGW
-    ProductSummarizer --> GeminiGW
-    VideoSummarizer --> GeminiGW
-    AudioAnalyzer --> GeminiGW
-    RAGSvc --> EmbedderGW
-    RAGSvc --> ChromaGW
+    %% Services nội bộ (2 chiều)
+    DispatcherSvc <--> ClassifierSvc
+    DispatcherSvc <--> ExtractDomain
+    DispatcherSvc <--> AIProcessing
+    AIProcessing <--> PromptMgr
+    AIProcessing <--> RespParser
+    RagPipeline <--> ChunkerSvc
 
-    %% Gateway → External
-    SafeBrowsingGW --> SafeBrowsingAPI
-    GeminiGW --> GeminiAPI
-    ReaderGW --> JinaReader
-    TranscriptGW --> YouTubeTranscript
-    PageGW --> PublicWeb
-    VideoGW --> PublicWeb
-    EmbedderGW --> SentenceTransformers
-    AudioExtractor --> YtDlpGW
-    YtDlpGW --> YtDlp
+    %% Services <-> Gateways (2 chiều: gửi yêu cầu & nhận dữ liệu/stream)
+    UrlSafetySvc <--> SafeGW
+    ArticleExt <--> PageGW & ReaderGW
+    ProductExt <--> PageGW & ReaderGW
+    VideoExt <--> TranscriptGW & VideoMetaGW
+    ArticleSum & ProductSum & VideoSum & RagPipeline <-->|"Prompt / Văn bản & Token Stream"| GeminiGW
+    RagPipeline <-->|"Văn bản / Vectors"| EmbedGW
+    RagPipeline <-->|"Upsert & Query / Top-3 Chunks"| ChromaGW
 
-    %% Data Layer
-    VectorStore -->|"persist"| ChromaDB_Local
-    Embedder -->|"local model"| SentenceTransformers
+    %% Gateways <-> External / VectorDB (2 chiều)
+    SafeGW <-->|"Check URL / Kết quả đe dọa"| SafeBrowsingAPI
+    GeminiGW <-->|"Request / Response & Stream"| GeminiAPI
+    ReaderGW <-->|"URL / Markdown"| JinaAPI
+    TranscriptGW <-->|"Video ID / Phụ đề"| YouTubeAPI
+    PageGW & VideoMetaGW <-->|"HTTP GET / HTML & oEmbed"| PublicWeb
+    EmbedGW <-->|"Encode / Vector 384 chiều"| LocalEmbedModel
+    ChromaGW <-->|"Lưu & Truy xuất Vector"| VectorDB
 
-    AnalysisCtrl -->|"persist analysis"| StorageSvc
-    StorageSvc <-->|"chrome.storage.local"| LocalStorage
-    Dashboard <-->|"read/write"| LocalStorage
+    %% Config across backend
+    SettingsMgr -.-> Routers & Services & Gateways
 ```
-
-> **Ký hiệu:** ❌ = chưa implement, ★ = thành phần quan trọng nhất
 
 ---
 
-## 3. Phân tầng kiến trúc Backend
+## 3. Kiến trúc Phân tầng Backend
+
+Backend áp dụng **Kiến trúc Phân tầng 4 lớp (Layered Architecture)** kết hợp **API Gateway Pattern** và **Cross-cutting Configuration**, trong đó **luồng dữ liệu đi xuống để xử lý và đi ngược lên để trả kết quả**:
 
 ```mermaid
 flowchart LR
-    subgraph T1["Tầng 1: HTTP Layer (Routes)"]
-        direction TB
-        RA["Security API"]
-        RB["Content API"]
-        RC["Deep Scan API"]
-        RD["RAG API ✅\nFR4.1–FR4.3"]
+    Client(["Service Worker Proxy\n(Chrome Extension)"])
+
+    subgraph L1["Tầng 1: Tiếp nhận & Phản hồi HTTP (Routers)"]
+        RSec["Bảo mật URL & Phishing"]
+        RCon["Trích xuất & Tóm tắt Nội dung"]
+        RRag["Nạp tài liệu, Truy vấn & Streaming RAG"]
     end
 
-    subgraph T2["Tầng 2: Validation Layer (Models)"]
-        direction TB
-        MA["Core Models\nBase, Health"]
-        MB["Security Models\nURL Safety, Phishing"]
-        MC["Content Models\nArticle, Product, Video"]
-        MD["RAG Models ✅\nDocument + Query"]
+    subgraph L2["Tầng 2: Kiểm định Dữ liệu (Schemas)"]
+        SBase["Lược đồ Cơ sở"]
+        SSec["Lược đồ Bảo mật"]
+        SCon["Lược đồ Nội dung / Sản phẩm / Video"]
+        SRag["Lược đồ RAG"]
     end
 
-    subgraph T3["Tầng 3: Business Logic (Services)"]
-        direction TB
-        GA["Security Services\nURL Safety · Phishing Detector"]
-        GB["Dispatch Services\nContent Classifier · Dispatcher"]
-        GC["Extraction Services\nArticle · Product · Video · Audio"]
-        GD["Summarization Services\nArticle · Product · Video · Audio Analyzer"]
-        GE["Parsers\ngemini_parser.py"]
-        GF["Prompts\narticle · product · video · audio"]
-        GG["RAG Services ✅\nChunker · Embedder · Vector Store · Query · Streaming"]
+    subgraph L3["Tầng 3: Logic Nghiệp vụ (Services)"]
+        B1["An ninh Mạng\n(Safe Browsing Cache & Anti-phishing)"]
+        B2["Phân loại & Điều phối Nội dung"]
+        B3["Trích xuất Đa nguồn\n(Bài viết 4 tầng / Sản phẩm + Slug / Video)"]
+        B4["Tóm tắt AI, Kiểm chứng Giật tít, Kho Prompt & Parser"]
+        B5["Hỏi đáp RAG\n(Phân mảnh, Truy xuất, Điều phối Stream)"]
     end
 
-    subgraph T4["Tầng 4: API Gateway Layer"]
-        direction TB
-        HA["gemini_gateway.py\nBYOK · Fallback model chain"]
-        HB["safebrowsing_gateway.py"]
-        HC["reader_gateway.py\nJina Reader"]
-        HD["transcript_gateway.py\nYouTube Transcript"]
+    subgraph L4["Tầng 4: Giao tiếp Ngoài (API Gateways)"]
+        G1["Cổng LLM Đa nhà cung cấp (Text + Stream + Fallback Gemini)"]
+        G2["Cổng Safe Browsing API"]
+        G3["Cổng Tải HTML & Jina Reader"]
+        G4["Cổng Transcript & Metadata Video"]
+        G5["Cổng Embedding & Vector Store"]
     end
 
-    subgraph TC["Config Layer (ngang)"]
-        CF["config.py\npydantic-settings\nGemini · Extraction · DeepScan · Safety"]
+    subgraph Ext["Bên ngoài & Lưu trữ Cục bộ"]
+        ExtCloud["External APIs & Web\n(LLM Providers, Safe Browsing, Jina, YouTube, Web)"]
+        ExtLocal["Local AI & Vector DB\n(all-MiniLM-L6-v2, ChromaDB, Ollama nếu bật)"]
     end
 
-    T1 -->|"validate request"| T2
-    T2 -->|"delegate to services"| T3
-    T3 -->|"call external via"| T4
-    T3 -->|"return Python dict"| T2
-    T2 -->|"serialize JSON response"| T1
-    CF -.->|"settings.*"| T1
-    CF -.->|"settings.*"| T3
-    CF -.->|"settings.*"| T4
+    subgraph LC["Tầng Xuyên suốt (Configuration)"]
+        CFG["Trình Quản lý Cấu hình Tập trung\n(Multi-LLM, Extraction, Safety, RAG, Server)"]
+    end
+
+    %% Luồng đi vào -> xử lý -> đi ra
+    Client -->|"HTTP Request"| L1
+    L1 -->|"1. Validate đầu vào"| L2
+    L2 -->|"2. Ủy quyền xử lý"| L3
+    L3 -->|"3. Gọi API / SDK ngoài"| L4
+    L4 <-->|"4. Truy vấn & Nhận dữ liệu thô"| Ext
+
+    L4 -->|"5. Trả dữ liệu / Token stream"| L3
+    L3 -->|"6. Trả kết quả đã xử lý"| L2
+    L2 -->|"7. Serialize JSON / SSE"| L1
+    L1 -->|"8. HTTP JSON / SSE Response"| Client
+
+    CFG -.->|"Cung cấp tham số"| L1 & L3 & L4
 ```
 
-**Nguyên tắc:**
-- Routes **không có business logic** — chỉ validate + delegate + HTTP error mapping
-- Models đảm bảo **type safety** ở biên (input/output) và kết nối với Routes
-- Services **không biết về HTTP** — chỉ nhận/trả Python dict
-- **API Gateway** tập trung mọi lời gọi external — thay đổi phiên bản API chỉ cần sửa 1 nơi
-- **Config layer** xuyên suốt — không còn hằng số cứng trong file logic
+### Nguyên tắc phân tách trách nhiệm Backend
+
+1. **Tầng Tiếp nhận & Phản hồi HTTP (Routers):** Chỉ làm 3 việc: nhận và kiểm tra hợp lệ đầu vào thông qua Schemas → gọi Service tương ứng → nhận kết quả (hoặc bắt lỗi để ánh xạ mã HTTP `400`, `422`, `500`, `502` / SSE event `error`) trả về cho Extension.
+2. **Tầng Kiểm định Dữ liệu (Schemas):** Bảo đảm type safety hai chiều (Request validation vào và Response serialization ra) dựa trên Pydantic.
+3. **Tầng Nghiệp vụ (Services):** Độc lập với giao thức HTTP, nhận dữ liệu đầu vào → gọi các cổng Gateway → nhận dữ liệu thô → parse/tóm tắt/truy xuất ngữ cảnh → trả cấu trúc dữ liệu chuẩn lên tầng trên.
+4. **Tầng Cổng Kết nối Ngoài (API Gateways):** Điểm duy nhất trong toàn backend giao tiếp với dịch vụ ngoài và ChromaDB, đảm bảo dữ liệu đi ra và kết quả trả về đều được chuẩn hóa trước khi đưa lên Service.
+5. **Tầng Cấu hình Tập trung:** Mọi hằng số (timeout, giới hạn ký tự, kích thước chunk, tên model) đều được đọc từ biến môi trường thông qua Pydantic Settings.
 
 ---
 
-## 4. Sơ đồ 5 Module
+## 4. Kiến trúc Frontend (Chrome Extension Manifest V3)
+
+### 4.1 Phân tầng 3 lớp phía Client & Luồng hiển thị tới Người dùng
+
+```mermaid
+flowchart TD
+    User(["Người dùng\n(Xem Popup & Trang Lịch sử)"])
+
+    subgraph Base["Lớp Nền tảng (Base Layer)"]
+        Cfg["Cấu hình & Trạng thái Toàn cục\n(Timeouts, Giới hạn, Trạng thái Phím Hover/Chat/RAG)"]
+        Utl["Tiện ích Thuần túy\n(Rút gọn URL, Clamp Viewport, Đối chiếu Phím kích hoạt, Nhận diện Site)"]
+    end
+
+    subgraph Ctrl["Lớp Điều phối (Controller Layer)"]
+        ICtrl["Bộ điều phối Tương tác\n(Phím kích hoạt Hover đa nền tảng, Chờ RAG Index, Gửi Chat)"]
+        ACtrl["Bộ điều phối Phân tích\n(Hover Link, Trang hiện tại, Enrich Shopee)"]
+    end
+
+    subgraph View["Lớp Giao diện (View Layer)"]
+        RView["Bộ Hiển thị Kết quả Chi tiết\n(An toàn, Giật tít, Bài viết, Sản phẩm, Video, Lỗi)"]
+        PView["Khung Popup & Trạng thái Chung\n(Cuộn nội bộ, Giữ trong Viewport, Bóng chat Streaming)"]
+    end
+
+    subgraph Svc["Lớp Dịch vụ (Service Layer)"]
+        BSvc["Dịch vụ Gọi API Bảo mật"]
+        PSvc["Dịch vụ Lấy Nội dung & Nạp RAG"]
+        SSvc["Dịch vụ TMĐT Shopee & Tóm tắt Bổ sung"]
+        StSvc["Dịch vụ Phiên & Trạng thái AI\n(Chỉ lấy cờ Configured, không giữ Key)"]
+        RSvc["Dịch vụ Hội thoại RAG Streaming"]
+    end
+
+    SW["Background Service Worker\n(API Proxy, Gắn BYOK Key cô lập, Cookie Bridge, SSE Port)"]
+    BE["FastAPI Backend Cục bộ"]
+    LS["Bộ nhớ Cục bộ Trình duyệt\n(chrome.storage.local)"]
+    Dash["Trang Bảng điều khiển Độc lập\n(Options Dashboard — Lịch sử & Multi-Model BYOK)"]
+
+    %% Tương tác 2 chiều với Người dùng
+    User -->|"Phím kích hoạt (mặc định Alt) + Hover / Nhấn Icon / Chat"| ICtrl
+    ICtrl --> ACtrl
+    PView -->|"Hiển thị An toàn, Tóm tắt, Chat Stream"| User
+    User <-->|"Xem, Tìm kiếm, Lọc, Xóa, Xuất JSON, Cấu hình AI & Phím Hover"| Dash
+
+    %% Controller <-> Services (2 chiều)
+    ACtrl <-->|"Gửi URL/HTML & Nhận kết quả phân tích"| BSvc & PSvc & SSvc
+    ACtrl <-->|"Lưu & cập nhật phiên"| StSvc
+    ICtrl <-->|"Gửi câu hỏi & Nhận token trả lời"| RSvc
+
+    %% Controller -> View (đổ kết quả lên UI)
+    ACtrl -->|"Đổ dữ liệu Bảo mật & Tóm tắt"| RView
+    ICtrl -->|"Đổ bóng chat & token Streaming"| PView
+    RView -->|"Cập nhật DOM & Căn chỉnh Viewport"| PView
+
+    %% Services <-> Service Worker <-> Backend (2 chiều)
+    BSvc & PSvc & SSvc <-->|"Message: Request đi & JSON trả về"| SW
+    StSvc <-->|"Kiểm tra trạng thái đã cấu hình AI"| SW
+    RSvc <-->|"Long-lived Port: Câu hỏi đi & Token SSE về"| SW
+    SW <-->|"Đọc cấu hình & API Key BYOK"| LS
+    SW <-->|"HTTP POST / SSE Stream"| BE
+
+    %% Lưu trữ & Dashboard
+    StSvc <-->|"Đọc / Ghi danh sách phiên"| LS
+    Dash <-->|"Đọc / Tìm / Xóa phiên, Lưu Multi-Model BYOK & Phím Hover"| LS
+    LS -.->|"Đồng bộ phím kích hoạt tức thời (storage onChanged)"| ICtrl
+    ICtrl -->|"Bấm Lịch sử -> Yêu cầu mở tab"| SW -->|"Mở Options Page"| Dash
+
+    Cfg -.-> Svc & View & Ctrl
+    Utl -.-> Ctrl
+```
+
+**Phân tách trách nhiệm Frontend:**
+- **Base Layer:** Chứa hằng số cấu hình và các hàm thuần túy không chạm DOM hay gọi mạng.
+- **Service Layer:** Gửi yêu cầu tới Service Worker hoặc bộ nhớ cục bộ, **nhận và chuẩn hóa kết quả trả về** qua Promise/Callback cho Controller.
+- **View Layer:** Nhận dữ liệu đã xử lý từ Controller để vẽ kết quả an toàn, tóm tắt bài viết/sản phẩm/video, và từng token chat lên DOM cho người dùng xem.
+- **Controller Layer:** Điều phối hai chiều — nhận hành động người dùng, gọi Service lấy kết quả (kiểm tra `analysisSequence` chống lỗi lệch phiên), truyền kết quả sang View để render, đồng thời gọi Service lưu lịch sử và nạp RAG.
+
+### 4.2 Cơ chế Service Worker Proxy (Giao tiếp Hai chiều vượt CORS & CSP)
+
+Trong trình duyệt, Content Script chạy trong origin của trang web nên bị **CORS** và **CSP** chặn gọi `127.0.0.1:8000` hoặc gửi cookie đăng nhập. Service Worker đứng giữa xử lý hai chiều cho cả Request đi và Response/SSE quay về:
+
+```mermaid
+flowchart TD
+    CS["Content Script\n(Trên trang web bất kỳ — không giữ API Key)"]
+    SWSTORE["Bộ nhớ Cục bộ Trình duyệt\n(chrome.storage.local)"]
+    BE["FastAPI Backend Cục bộ\n(127.0.0.1:8000)"]
+    WEB["Website Công khai & API TMĐT"]
+
+    %% Kênh 0: Kiểm tra trạng thái cấu hình AI
+    CS <-->|"0. Hỏi cờ trạng thái (hoverai-get-llm-status)\nTrả boolean configured (không trả Key)"| SWSTORE
+
+    %% Kênh 1: API Request qua Whitelist (7 endpoints)
+    CS -->|"1a. Short Message (hoverai-api-request)"| WL{"Kiểm tra Whitelist 7 API?\n- check-url-safety, check-phishing\n- extract-content, extract-content-from-html\n- extract-product, summarize-from-metadata\n- rag/add-documents"}
+    WL -->|"Hợp lệ"| INJECT["Tự đính kèm API Key, Provider, Model,\nBase URL nếu thuộc nhóm cần BYOK"]
+    INJECT -->|"Chuyển tiếp HTTP POST"| BE
+    SWSTORE -.->|"Đọc Key & Model"| INJECT
+    WL -->|"Không hợp lệ"| DENY["Trả lỗi từ chối về Content Script"]
+    BE -->|"Trả JSON Response"| INJECT
+    INJECT -->|"1b. sendResponse({ok, data/error})"| CS
+
+    %% Kênh 2: Browser Fetch với Cookie
+    CS -->|"2a. Short Message (fetch-page-html / fetch-shopee-product)"| COOKIE["Fetch bằng Cookie trình duyệt\n(Giới hạn 2 MB, Timeout 8s)"]
+    COOKIE -->|"Gửi Request kèm Cookie"| WEB
+    WEB -->|"Trả HTML / JSON sản phẩm"| COOKIE
+    COOKIE -->|"2b. sendResponse({ok, html/data})"| CS
+
+    %% Kênh 3: Long-lived Port SSE RAG Chat
+    CS <-->|"3a. Mở Port hoverai-rag-chat\n& Ready Handshake"| HANDSHAKE["Keepalive 20s + Tự đính kèm BYOK Key/Model\nGửi 'ready' rồi nhận câu hỏi"]
+    SWSTORE -.->|"Đọc Key & Model"| HANDSHAKE
+    HANDSHAKE -->|"3b. POST /api/rag/ask"| BE
+    BE -->|"3c. SSE Stream (token / done / error)"| HANDSHAKE
+    HANDSHAKE -->|"3d. port.postMessage(rag-event)"| CS
+```
+
+---
+
+## 5. Các Pipeline Xử lý Nội dung (Module 3)
+
+### 5.1 Phân loại Loại nội dung
+
+```mermaid
+flowchart TD
+    URL["URL đầu vào"] --> CHECK_V{"Thuộc danh sách Video Host\nhoặc đuôi tệp Video?"}
+    CHECK_V -->|"Đúng"| VIDEO["Loại: VIDEO"]
+    CHECK_V -->|"Sai"| CHECK_P1{"Path chứa dấu hiệu\nSản phẩm phổ biến?"}
+    CHECK_P1 -->|"Đúng"| PROD["Loại: PRODUCT"]
+    CHECK_P1 -->|"Sai"| CHECK_EC{"Domain TMĐT đã biết\nvà Path dạng sản phẩm?"}
+    CHECK_EC -->|"Đúng"| PROD
+    CHECK_EC -->|"Sai"| CHECK_SD{"HTML có dữ liệu cấu trúc\nSchema Product / og:type=product?"}
+    CHECK_SD -->|"Đúng"| PROD
+    CHECK_SD -->|"Sai"| ART["Mặc định: ARTICLE (Bài viết)"]
+```
+
+### 5.2 Pipeline Xử lý Bài viết
+
+```mermaid
+flowchart TD
+    IN["URL hoặc HTML đã render"] --> SRC{"Nguồn đầu vào?"}
+    SRC -->|"Chỉ có URL"| FETCH["Tải HTML qua HTTP Gateway\n(Tối đa 5 MB, Timeout 10 giây, Retry tối đa 3 lần)"]
+    SRC -->|"HTML từ Extension"| BOT{"Phát hiện Bot Challenge\nhoặc trang rỗng?"}
+    FETCH -->|"Lỗi tải / Challenge"| JINA
+    FETCH -->|"HTML hợp lệ"| BOT
+    BOT -->|"Có"| JINA
+    BOT -->|"Không"| TRAF["Bộ trích xuất chính: Trafilatura\n(Loại menu, footer, quảng cáo)"]
+    TRAF -->|"< 80 ký tự hoặc rỗng"| NEWS["Dự phòng 1: Newspaper3k\n(Hoặc bóc thẻ article / main)"]
+    TRAF -->|"Đạt"| QUAL{"Kiểm tra chất lượng\n(Tỷ lệ text / navigation)"}
+    NEWS -->|"Đạt"| QUAL
+    NEWS -->|"Thất bại"| JINA
+    QUAL -->|"Chất lượng thấp"| JINA["Dự phòng 2: Jina Reader Gateway\n(Render JS thành Markdown)"]
+    QUAL -->|"Đạt"| SUM["Bộ Tóm tắt & Kiểm chứng Bài viết (Multi-Provider LLM)\nChuẩn hóa tiêu đề + Cảnh báo Giật tít/Đánh tráo khái niệm + 3 ý chính"]
+    JINA -->|"Thành công"| SUM
+    JINA -->|"Thất bại"| DOMFB["Dự phòng 3: Bóc văn bản DOM hiển thị\n(Hỗ trợ dashboard/trang không chuẩn thẻ article)"]
+    DOMFB -->|"Đạt >= 80 ký tự"| SUM
+    DOMFB -->|"Thất bại"| ERR["Trả lỗi CONTENT_NOT_FOUND về Frontend"]
+    SUM --> OUT["Trả kết quả Bài viết về Popup & Lưu phiên\n(title, text, summary, metadata với cờ clickbait)"]
+```
+
+### 5.3 Pipeline Xử lý Sản phẩm (5 Lớp + Làm giàu qua Trình duyệt)
+
+```mermaid
+flowchart TD
+    HTML["HTML trang sản phẩm"] --> L1["Lớp 1: JSON-LD (Schema.org Product/Offer)"]
+    L1 -->|"Bổ sung trường thiếu"| L2["Lớp 2: Open Graph & Meta Commerce\n(Lọc bỏ tiêu đề trang chủ/đăng nhập sàn)"]
+    L2 -->|"Bổ sung trường thiếu"| L3["Lớp 3: HTML Microdata (itemprop)"]
+    L3 -->|"Bổ sung trường thiếu"| L4["Lớp 4: H1 / Title Fallback + Giải mã URL Slug Shopee\n(Dùng URL đích sau redirect với link rút gọn)"]
+    L4 -->|"Vẫn thiếu tên sản phẩm (SPA)"| L5["Lớp 5: Jina Reader Gateway\n(Render JavaScript lấy tên & mô tả)"]
+
+    L4 -->|"Đủ tên cơ bản"| SUM["Bộ Tóm tắt Sản phẩm (Multi-Provider LLM)\nChuẩn hóa tên + 3 điểm nổi bật"]
+    L5 --> SUM
+    SUM --> NOTE["Gắn nhãn chất lượng trích xuất\n(OK / PRICE_NOT_AVAILABLE / JINA_PARTIAL / SPA_PARTIAL)"]
+    NOTE --> SPA{"Shopee thiếu giá hoặc SPA\n& bóc được ID sản phẩm?"}
+    SPA -->|"Đúng"| ECOM["Extension gọi API nội bộ Shopee bằng Cookie\n(Bắt cả dạng -i.shop.item và /product/shop/item)"]
+    SPA -->|"Sai"| DONE["Trả về Popup hiển thị Card Sản phẩm, Lưu phiên & Nạp RAG"]
+    ECOM -->|"Cập nhật giá, đánh giá, ảnh\n(+ Gọi tóm tắt bổ sung nếu thiếu Summary)"| DONE
+```
+
+### 5.4 Pipeline Xử lý Video (Không sử dụng Deep Scan Audio)
+
+```mermaid
+flowchart TD
+    URL["URL Video"] --> YT{"Thuộc nền tảng YouTube?"}
+    YT -->|"Đúng"| TRANS["Truy vấn YouTube Transcript API\n(Ưu tiên tiếng Việt -> Tiếng Anh -> Ngôn ngữ sẵn có)\n+ Song song gọi YouTube oEmbed"]
+    YT -->|"Sai (TikTok, Vimeo, Facebook...)"| META["Lấy Metadata Video\n(oEmbed API -> OpenGraph HTML -> Tên tệp URL)"]
+
+    TRANS -->|"Có phụ đề"| REAL["Có nội dung thực (is_prediction = false)\nTóm tắt chính xác từ Transcript\n-> Trả về Popup + Cho phép nạp RAG Hỏi đáp"]
+    TRANS -->|"Tắt / Không có / Lỗi phụ đề"| NO_SUB["Không đọc được nội dung thực của video\n(Deep Scan Audio tạm dừng để phát triển sau)"]
+    META --> NO_SUB
+
+    NO_SUB --> HAS_META{"Lấy được Mô tả (>30 ký tự)\nhoặc Tiêu đề video?"}
+    HAS_META -->|"Có mô tả / tiêu đề"| PRED["Tóm tắt dự đoán từ Metadata (is_prediction = true)\n-> Trả về Popup kèm cảnh báo chỉ mang tính tham khảo"]
+    HAS_META -->|"Không có dữ liệu"| EMPTY["Trả thông báo không thể lấy nội dung video về Popup"]
+```
+
+> **Ghi chú phạm vi báo cáo:** Với các video không có phụ đề (tắt phụ đề hoặc nền tảng như TikTok/Facebook/Vimeo không cung cấp transcript công khai), hệ thống hiện **không tải và phân tích luồng âm thanh** (chức năng Deep Scan Audio được tách ra khỏi bản báo cáo để hoàn thiện ở giai đoạn sau). Trong trường hợp này, hệ thống chỉ trích xuất metadata bề mặt nếu có và trả thông báo/cảnh báo dự đoán rõ ràng lên giao diện Popup.
+
+---
+
+## 6. Kiến trúc RAG & Hội thoại Thời gian thực (Module 4)
+
+Sơ đồ dưới đây thể hiện cả **chiều nạp tri thức vào Vector DB** và **chiều truy xuất ngược ngữ cảnh + stream câu trả lời về cho người dùng**:
+
+```mermaid
+flowchart TD
+    subgraph Ingest["1. Luồng Nạp Tri thức (Auto-Index sau mỗi lần trích xuất)"]
+        TEXT["Văn bản hợp nhất\n(Tiêu đề + Bản tóm tắt AI + Nội dung gốc)"] --> CHK["Bộ Phân mảnh Văn bản\n(Tối đa 512 token/chunk, Overlap 51 token)"]
+        CHK --> EMB["Mô hình Embedding Cục bộ\n(all-MiniLM-L6-v2, Vector 384 chiều)"]
+        EMB -->|"Ghi / Upsert"| VDB["ChromaDB Vector Store Cục bộ"]
+    end
+
+    subgraph Query["2. Luồng Hỏi đáp & Streaming Thời gian thực (2 chiều)"]
+        USER(["Người dùng xem câu trả lời trực tiếp"])
+        CHAT["Khung Chat trên Popup\n(Chờ xong tiến trình Index đang chạy nếu có)"]
+        PORT["Service Worker Long-lived Port\n(Keepalive 20s + Ready Handshake + Gắn BYOK Key)"]
+        API["Bộ Điều phối RAG Backend"]
+        QEMB["Embedding Câu hỏi\n(all-MiniLM-L6-v2)"]
+        GM["Cổng LLM Đa nhà cung cấp\n(Gemini, OpenAI, Claude, DeepSeek, Groq, Ollama...)"]
+
+        USER -->|"Nhập câu hỏi"| CHAT
+        CHAT -->|"Chờ Index xong -> Mở Port + Nhận 'ready' -> Gửi câu hỏi"| PORT
+        PORT -->|"POST /api/rag/ask"| API
+        API -->|"Chuyển câu hỏi thành vector"| QEMB
+        QEMB -->|"Truy vấn Top-3 chunks theo URL"| VDB
+        VDB -->|"Trả về các đoạn ngữ cảnh liên quan"| API
+        API -->|"Gửi Prompt có căn cứ + Context"| GM
+        GM -->|"Stream từng token câu trả lời"| API
+        API -->|"Đẩy SSE Events (token / done / error)"| PORT
+        PORT -->|"Chuyển tiếp từng token về UI"| CHAT
+        CHAT -->|"Hiển thị câu trả lời theo thời gian thực"| USER
+    end
+```
+
+---
+
+## 7. Kiến trúc Quản lý Tri thức & Bảo mật (Module 5 & Module 2)
+
+### 7.1 Lưu trữ Phi tập trung & Dashboard (Module 5)
 
 ```mermaid
 flowchart LR
-    M1["Module 1 ✅\nUI & Event Handling\nAlt+Hover popup\nSmart positioning"]
-    M2["Module 2 ✅\nNetwork Security\nSafe Browsing\nAnti-phishing"]
-    M3["Module 3 ✅\nContent Extraction\n& Summarization\nArticle/Product/Video\nDeep Scan Audio"]
-    M4["Module 4 ✅\nContextual Q&A\n(RAG Pipeline)\nChromaDB + Embeddings\nStreaming response"]
-    M5["Module 5 🟡\nFR5.1 Local History ✅\nDashboard UI ❌"]
+    USER(["Người dùng"])
+    POPUP["Popup Nổi\n(Hiển thị kết quả + Nút Lịch sử)"]
+    CTRL["Bộ điều phối Phân tích"]
+    STORE["Dịch vụ Lưu trữ Phiên\n(Hàng đợi ghi tuần tự, Giới hạn 100 phiên)"]
+    LS["Bộ nhớ Cục bộ Trình duyệt\n(chrome.storage.local)"]
+    DASH["Bảng điều khiển Dashboard\n(Trang Options Độc lập)"]
+    JSON["Tệp sao lưu JSON"]
 
-    M1 --> M2 --> M3 --> M4 --> M5
+    CTRL -->|"1. Hiển thị trên Popup"| POPUP -->|"Xem kết quả tức thời"| USER
+    CTRL <-->|"2. Tự động lưu / Upsert theo URL"| STORE <-->|"Đọc & Ghi mảng phiên"| LS
+    USER -->|"3. Nhấn nút Lịch sử -> Mở Dashboard"| DASH
+    DASH <-->|"4. Đọc, Tìm kiếm, Lọc, Xóa & Lưu Multi-Model BYOK"| LS
+    DASH -->|"5. Hiển thị danh sách phiên cho người dùng"| USER
+    DASH -->|"6. Xuất dữ liệu"| JSON -->|"Tải về máy"| USER
+```
 
-    style M1 fill:#22c55e,color:#fff
-    style M2 fill:#22c55e,color:#fff
-    style M3 fill:#22c55e,color:#fff
-    style M4 fill:#f97316,color:#fff
-    style M5 fill:#f97316,color:#fff
+### 7.2 Kiểm tra Bảo mật & Chống Lừa đảo (Module 2)
+
+```mermaid
+flowchart TD
+    REQ["URL + Anchor Text từ Extension"] --> PAR["Chạy song song 2 dịch vụ"]
+    PAR --> SB["Kiểm tra Mã độc (Safe Browsing)"]
+    PAR --> PH["Phát hiện Ngụy trang Tên miền (Anti-Phishing)"]
+
+    SB --> CACHE{"Có trong TTL Cache\n(1000 URL, TTL 1 giờ)?"}
+    CACHE -->|"Hit"| SB_OUT["Trả kết quả đã lưu"]
+    CACHE -->|"Miss"| SB_API["Gọi Google Safe Browsing API v4\n(Timeout 1.4 giây)"]
+    SB_API -->|"Kết quả an toàn / nguy hiểm"| STORE_C["Lưu vào Cache"] --> SB_OUT
+    SB_API -->|"Lỗi / Timeout / Thiếu key"| SB_FAIL["Fail-closed: Không thể xác minh"]
+
+    PH --> PH_CHK["Chuẩn hóa tên miền & Alias\nSo khớp Domain hiển thị vs Domain đích"] --> PH_OUT["Kết quả kiểm tra giả mạo"]
+
+    SB_OUT & SB_FAIL & PH_OUT --> RET["Trả JSON Security Result về Extension -> Cập nhật Header Popup"]
 ```
 
 ---
 
-## 5. Frontend Architecture
+## 8. Tham chiếu API Endpoints (Phạm vi Báo cáo)
 
-### 5.1 Phân tầng 3 lớp (View / Controller / Service)
-
-```mermaid
-flowchart TD
-    subgraph Base["Base Layer (load trước)"]
-        Config["config.js\nConstants & timeouts\nState variables & DOM refs"]
-        Utils["utils.js\nURL parsing & validation\nSmart popup positioning\nSite name lookup"]
-    end
-
-    subgraph Svc["Service Layer"]
-        BackendSvc["backend_service.js\nfetchJson() via SW\ncheckSecurity()"]
-        PageSvc["page_service.js\nextractTargetLinkContent()\nextractCurrentPageContent()"]
-        ShopSvc["shop_service.js\nfetchShopeeProduct()\nShopee API via SW"]
-        DeepScanSvc["deepscan_service.js\nstartDeepScan()\nLong-lived port channel"]
-        StorageSvc["storage_service.js ✅\nFR5.1: saveAnalysisSession()\ntrimSessions() / quota"]
-        RagSvc["rag_service.js ✅\nFR4.3: streamRagAnswer()\nLong-lived port SSE stream"]
-    end
-
-    subgraph View["View Layer"]
-        PopupView["popup_view.js\nInject overlay HTML\nBind DOM references\nsetLoadingState()\nshowChatMessage()"]
-        ResultView["result_view.js\nshowSecurityResult()\nshowArticleResult()\nshowProductResult()\nshowVideoResult()\nshowDeepScanResult()"]
-    end
-
-    subgraph Ctrl["Controller Layer (load sau cùng)"]
-        AnalysisCtrl["analysis_controller.js\nanalyzeHoveredLink()\nanalyzeCurrentPage()\nenrichShopeeResultIfNeeded()"]
-        InteractionCtrl["interaction_controller.js\nmouseover/out/click/keydown\nhandleChat()\nhandleDeepScan()"]
-    end
-
-    SW["background.js ★\nService Worker\nAPI Proxy + Deep Scan port\nIcon click handler"]
-
-    Config --> Svc
-    Config --> View
-    Config --> Ctrl
-    Utils --> Ctrl
-
-    InteractionCtrl -->|"event triggers"| AnalysisCtrl
-    AnalysisCtrl -->|"orchestrate"| BackendSvc
-    AnalysisCtrl -->|"orchestrate"| PageSvc
-    AnalysisCtrl -->|"orchestrate"| ShopSvc
-    InteractionCtrl -->|"trigger"| DeepScanSvc
-    AnalysisCtrl -->|"render"| ResultView
-    InteractionCtrl -->|"render"| ResultView
-    ResultView -->|"update DOM"| PopupView
-
-    BackendSvc -->|"sendMessage"| SW
-    PageSvc -->|"sendMessage"| SW
-    ShopSvc -->|"sendMessage"| SW
-    DeepScanSvc -->|"connect port"| SW
-    SW -->|"result message"| DeepScanSvc
-```
-
-### 5.2 Load order trong manifest.json
-
-```
-1. `config.js`                     → constants, timeouts, global state
-2. `utils.js`                      → pure helper functions
-3. `services/backend_service.js`
-4. `services/page_service.js`      → đọc BYOK key từ storage_service & gửi kèm `gemini_api_key`
-5. `services/shop_service.js`
-6. `services/storage_service.js`   → FR5.1: `chrome.storage.local` session & BYOK API key management
-7. `services/rag_service.js`       → FR4.3: SSE streaming RAG chat via long-lived port (kèm BYOK key)
-8. `views/popup_view.js`           → inject HTML, bind DOM refs
-9. `views/result_view.js`
-10. `controllers/analysis_controller.js`
-11. `controllers/interaction_controller.js`  ← đăng ký event listeners
-```
-
-**Lý do thứ tự này:** Service phụ thuộc constants → `storage_service.js` và `rag_service.js` load sau services khác vì chúng dùng `SESSION_STORAGE_KEY`, `RAG_CHAT_TIMEOUT_MS` từ config và gọi `chrome.storage`/`chrome.runtime.connect` → View phụ thuộc DOM (cần body trước) → Controller phụ thuộc tất cả service và view.
-
-### 5.3 State management
-
-Không có framework state — dùng **module-level globals** được khai báo tập trung trong `config.js`:
-
-| Biến | Kiểu | Mục đích |
-|---|---|---|
-| `isAltPressed` | `boolean` | Track phím Alt đang giữ |
-| `lastHoveredLink` | `Element` | Tránh trigger lại cùng link |
-| `hoverDebounceTimer` | `number` | ID của setTimeout 300ms |
-| `analysisSequence` | `number` | Counter ngăn race condition |
-| `currentLinkData` | `{href, text, domain}` | Dữ liệu link đang phân tích |
-| `currentVideoUrl` | `string\|null` | URL video cho Deep Scan |
-| `popup, statusIcon, ...` | `Element` | DOM refs (bind bởi popup_view.js) |
-
-### 5.4 Service Worker — Proxy Architecture
-
-```mermaid
-flowchart TD
-    CLICK["Extension Icon Click"] -->|"forward message"| TAB["Content script\nin active tab"]
-
-    MSG["Incoming Message\nfrom content script"] --> WL{"Path in whitelist?\n/api/check-url-safety\n/api/check-phishing\n/api/extract-content\n/api/extract-content-from-html\n/api/extract-product\n/api/deepscan-audio"}
-    WL -->|"✅ allowed"| FETCH["fetch POST localhost:8000\nKeep port open for async response"]
-    WL -->|"❌ not allowed"| REJECT["Reject immediately\n(port closes)"]
-    FETCH -->|"response"| RETURN["Return result to caller\n(sendMessage response / port message)"]
-
-    CONN["Long-lived Port Connection\n(Deep Scan channel)"] --> PORT["Receive start-deepscan event\nFetch POST /api/deepscan-audio\nRespond with result when done"]
-    PORT --> RETURN
-```
-
-> **Tại sao Deep Scan dùng long-lived port thay vì message?**  
-> Short message → port tự đóng sau ~5 phút chờ. Deep Scan mất 30–90s → cần long-lived port.  
-> Fetch trực tiếp từ content script → TikTok/YouTube CSP chặn kết nối đến localhost.  
-> → Service Worker không bị CSP của trang web → có thể fetch localhost tự do.
-
----
-
-## 6. Content Processing Pipeline (Module 3)
-
-### 6.1 Content Type Detection
-
-```mermaid
-flowchart TD
-    URL["URL input"] --> P["URL Parser"]
-    P --> V{"Video platform?\nyoutube.com, youtu.be\ntiktok.com, vimeo.com\nfacebook.com, twitter.com\nbilibili.com ..."}
-    V -->|"✅"| VID["ContentType: VIDEO"]
-    V -->|"❌"| PM{"Known product path?\n/product/, /dp/\n/item/, /p/, /pd/"}
-    PM -->|"✅"| PROD["ContentType: PRODUCT"]
-    PM -->|"❌"| EC{"E-commerce domain?\nshopee.vn, tiki.vn\namazon.com, lazada.vn\n+ path heuristic"}
-    EC -->|"✅ + product-like path"| PROD
-    EC -->|"❌"| SD{"HTML has structured data?\nJSON-LD @type=Product\nog:type=product"}
-    SD -->|"✅"| PROD
-    SD -->|"❌"| ART["ContentType: ARTICLE (default)"]
-```
-
-### 6.2 Article Extraction Pipeline
-
-```mermaid
-flowchart TD
-    URL["URL"] --> FE["HTML Fetcher\naiohttp, Chrome User-Agent\nTimeout 10s, Max 5MB"]
-    FE -->|"Bot challenge / Error"| JINA
-    FE -->|"HTML OK"| BC{"Bot challenge detected?\nCloudflare / CAPTCHA"}
-    BC -->|"Yes"| JINA
-    BC -->|"No"| TR["Trafilatura\nPrecision mode\nBoilerplate removal"]
-    TR -->|"< 80 chars / None"| NP["Newspaper3k\nFallback extractor"]
-    TR -->|"OK"| LQ{"Low quality check\ntext < 300 chars AND\nnav ratio > 50%"}
-    NP -->|"OK"| LQ
-    NP -->|"Fail"| JINA
-    LQ -->|"Low quality"| JINA
-    LQ -->|"OK"| AS["Article Summarizer\nGemini via Gateway:\nVietnamese title\n+ 3 objective bullet points"]
-    JINA["reader_gateway.py\nfetch_jina_markdown()\nr.jina.ai/{url}"] -->|"OK"| AS
-    JINA -->|"Fail"| ERR["Extraction Error\nCONTENT_NOT_FOUND"]
-    AS --> OUT["Response\ncontent_type: article\ntitle, summary, metadata"]
-```
-
-### 6.3 Product Extraction Pipeline (5 Layers)
-
-```mermaid
-flowchart TD
-    URL["URL"] --> FETCH["HTML Fetcher"]
-    FETCH --> L1["Layer 1: JSON-LD\nschema.org Product/Offer\nMost reliable standard"]
-    L1 -->|"Missing data"| L2["Layer 2: Open Graph\nog:title, og:price\nFacebook protocol"]
-    L2 -->|"Missing data"| L3["Layer 3: Microdata\nitemtype=schema.org/Product\nHTML5 microdata"]
-    L3 -->|"Missing data"| L4["Layer 4: H1 + Meta tags\nHeading as product name\nmeta price/description"]
-    L4 -->|"Missing data"| L5["Layer 5: reader_gateway.py\nJS-rendered page\nParse title/desc from markdown"]
-
-    L1 --> PS
-    L2 --> PS
-    L3 --> PS
-    L4 --> PS
-    L5 --> PS
-
-    PS["Product Summarizer\nGemini via Gateway:\nVietnamese name\n+ feature highlights\nextraction_note in metadata"]
-    PS --> OUT["Response\ncontent_type: product\ntitle, price, rating, brand\nextraction_note, summary"]
-```
-
-### 6.4 Video Processing Pipeline
-
-```mermaid
-flowchart TD
-    URL["URL"] --> CLS["Content Classifier"]
-    CLS -->|"YouTube"| YT["Video Extractor — YouTube"]
-    CLS -->|"TikTok / Vimeo / Other"| OT["Video Extractor — Other Platforms"]
-
-    YT --> TG["transcript_gateway.py\nfetch_transcript()\nPriority: vi → en → auto-generated"]
-    TG -->|"Transcript found"| VS1["Video Summarizer\nSummarize from transcript\nis_prediction=False"]
-    TG -->|"Disabled / Not found"| META["oEmbed API\nor OG HTML fallback\ntitle, description, channel"]
-    META -->|"Has description"| VS2["Video Summarizer\nSummarize from description\nis_prediction=True"]
-    META -->|"Title only"| VS3["Video Summarizer\nPredict from title only\nis_prediction=True"]
-
-    OT --> ODLP["oEmbed API\nor OG HTML fallback\ntitle, description\nchannel, thumbnail"]
-    ODLP --> VS4["Video Summarizer\nSummarize from description\nis_prediction=True\nnote=TRANSCRIPT_NOT_AVAILABLE"]
-
-    VS1 --> OUT["Response\ncontent_type: video\ntitle, summary\nmetadata: {platform, channel\ntranscript_language\nis_prediction, extraction_note}"]
-    VS2 --> OUT
-    VS3 --> OUT
-    VS4 --> OUT
-```
-
-### 6.5 Deep Scan Audio Pipeline (FR3.5)
-
-```mermaid
-sequenceDiagram
-    participant C as interaction_controller.js
-    participant D as deepscan_service.js
-    participant B as background.js (SW)
-    participant API as Deep Scan API
-    participant AE as Audio Extractor
-    participant GW as gemini_gateway.py
-    participant GM as Gemini Files API
-
-    C->>D: handleDeepScan()
-    D->>B: Open long-lived port (hoverai-deepscan)
-    D->>B: Send {start-deepscan, url}
-    Note over B: No page CSP — can fetch localhost freely
-    B->>API: POST /api/deepscan-audio {url, api_key}
-    API->>AE: download_video_audio() [timeout 120s]
-    AE->>AE: yt-dlp extract & download
-    AE->>AE: Validate size < 50MB
-    AE-->>API: (audio_path, video_info)
-    API->>GW: upload_audio_and_generate_sync()
-    GW->>GM: Upload audio file (MIME type auto-detected)
-    GM-->>GW: file_ref (PROCESSING state)
-    GW->>GW: Poll until ACTIVE (max 60s)
-    GW->>GM: generate_content_sync() with fallback chain
-    GM-->>GW: Raw analysis text
-    GW->>GM: Delete uploaded file (cleanup)
-    GW-->>API: raw text
-    API->>API: parse_audio_response() via gemini_parser
-    API-->>B: HTTP 200 JSON {title_vi, summary, key_points}
-    B->>D: Port message {ok:true, data}
-    D-->>C: resolve(result)
-    C->>C: showDeepScanResult() via result_view.js
-```
-
----
-
-## 7. RAG Pipeline Architecture (Module 4 — Implemented)
-
-```mermaid
-flowchart TD
-    subgraph Ingest["Ingestion Flow — khi phân tích link mới"]
-        TXT["Extracted Text\n(Article / Product / Video)"] --> CHK["Text Chunker\nSplit into 512-token chunks\n10% overlap between chunks"]
-        CHK --> EMB["Embedder\nsentence-transformers\nall-MiniLM-L6-v2 (384-dim)"]
-        EMB --> VS["Vector Store\nChromaDB\nStore vectors + metadata\n(url, title, chunk_index)"]
-    end
-
-    subgraph Query["Query Flow — khi user gửi câu hỏi"]
-        Q["User Question"] --> QEMB["Embedder\nConvert question to vector"]
-        QEMB --> SRC["Vector Store\nCosine similarity search\nRetrieve top-3 relevant chunks"]
-        SRC --> CTX["RAG Pipeline\nBuild prompt:\nSystem context + chunks + question"]
-        CTX --> GEM["gemini_gateway.py\nStreaming generation mode"]
-        GEM --> SSE["Streaming Service\nServer-Sent Events\n/api/rag/ask endpoint"]
-        SSE -->|"word-by-word stream"| UI["Popup Chat UI"]
-    end
-```
-
----
-
-## 8. Knowledge Management Architecture (Module 5 — FR5.1 implemented)
-
-```mermaid
-flowchart TD
-    subgraph LocalStorage["chrome.storage.local (Browser-side)"]
-        SESS["Sessions ✅\n{id, url, title, content_type\nsummary, metadata, created_at, updated_at}"]
-    end
-
-    subgraph ExtensionLayer["Extension"]
-        ORCH["analysis_controller.js\nAuto-save after each analysis"]
-        STORE["storage_service.js\nUpsert by URL\nQuota pruning"]
-        DASH["Dashboard\nOptions page UI"]
-    end
-
-    subgraph DashFeatures["Dashboard Features"]
-        LIST["Session List\nWith content type icons"]
-        SRCH["Local Keyword Search"]
-        FILT["Filter by date / type"]
-        VIEW["Session Details\nMetadata viewer"]
-        EXP["Export JSON / PDF"]
-        DEL["Delete session"]
-        APIKEY["Gemini API Key Setup\n(BYOK configuration)"]
-    end
-
-    ORCH -->|"call"| STORE
-    STORE -->|"write"| LocalStorage
-    DASH -->|"read"| LocalStorage
-    DASH --> LIST
-    DASH --> SRCH
-    DASH --> FILT
-    DASH --> VIEW
-    DASH --> EXP
-    DASH --> DEL
-    DASH --> APIKEY
-```
-
----
-
-## 9. Security Architecture
-
-### 9.1 URL Safety Check
-
-```mermaid
-flowchart TD
-    REQ["POST /api/check-url-safety\n{url}"] --> CACHE{"TTL Cache hit?\n(1000 URLs, TTL 1h)"}
-    CACHE -->|"Hit"| RET["Return cached result"]
-    CACHE -->|"Miss"| KEY{"API Key configured?\nsettings.safety.api_key"}
-    KEY -->|"No"| MISS["{safe:False\nthreat_type:API_KEY_MISSING}"]
-    KEY -->|"Yes"| GW["safebrowsing_gateway.py\ncheck_url()"]
-    GW --> SB["Google Safe Browsing API\nv4/threatMatches:find\nCheck: MALWARE, SOCIAL_ENGINEERING\nUNWANTED_SOFTWARE"]
-    SB -->|"Match found"| DANGER["{safe:False, threat_type: MALWARE/...}"]
-    SB -->|"No match"| SAFE["{safe:True, threat_type: SAFE}"]
-    SB -->|"Timeout / Error"| ERR["{safe:False, threat_type: TIMEOUT}"]
-    SAFE --> STORE["Store in TTL Cache"]
-    DANGER --> STORE
-```
-
-### 9.2 BYOK Security Flow
-
-```mermaid
-flowchart LR
-    USER["User\nEnter Gemini API Key\nin Dashboard ✅"] -->|"write"| LS["Local Storage\nhoverai_gemini_key"]
-    LS -->|"storageGetApiKey()"| SVC["page_service.js / rag_service.js\nKey included in request body"]
-    SVC -->|"HTTP body (not header)"| SW["background.js\nAuto-attach fallback + Forward to backend"]
-    SW -->|"POST body (gemini_api_key)"| GW["gemini_gateway.py\nBYOK: api_key = request.key or settings.gemini.api_key"]
-    GW -->|"genai.Client(api_key=key)"| GM["Gemini API"]
-
-    ENV[".env file\nGEMINI_API_KEY"] -.->|"fallback if\nno user key"| GW
-```
-
-**Không có API key nào được:**
-- Hardcode trong source code
-- Lưu trong database phía server
-- Ghi vào log file
-
----
-
-## 10. API Endpoints — Full Reference
-
-### Hiện có (Module 1–3)
-
-| Method | Path | Request Body | Response | Module |
-|--------|------|-------------|---------|--------|
-| `GET` | `/api/health` | — | `{status, service, version}` | Core |
-| `POST` | `/api/check-url-safety` | `{url}` | `{safe, threat_type}` | FR2.1 |
-| `POST` | `/api/check-phishing` | `{href_url, anchor_text}` | `{is_phishing, mismatch_warning}` | FR2.2 |
-| `POST` | `/api/extract-content` | `{url, gemini_api_key?}` | `ContentExtractionResponse` | FR3.1/3.2/3.3 |
-| `POST` | `/api/extract-content-from-html` | `{url, html, page_title, gemini_api_key?}` | `ContentExtractionResponse` | FR3.1/3.2/3.3 |
-| `POST` | `/api/extract-product` | `{url, html?, gemini_api_key?}` | `ProductExtractionResponse` | FR3.2 |
-| `POST` | `/api/summarize-from-metadata` | `{title, description?, channel?, platform?, gemini_api_key?}` | `VideoMetadataResponse` | FR3.4 |
-| `POST` | `/api/deepscan-audio` | `{url, gemini_api_key?}` | `DeepScanResponse` | FR3.5 |
-
-### Kế hoạch (Module 4 — RAG)
-
-| Method | Path | Request Body | Response | Module |
-|--------|------|-------------|---------|--------|
-| `POST` | `/api/rag/add-documents` | `{url, text, title, content_type, gemini_api_key?}` | `{chunks_added, collection_size}` | FR4.1 |
-| `POST` | `/api/rag/query` | `{question, url?}` | `{chunks: [{text, score, metadata}]}` | FR4.2 |
-| `POST` | `/api/rag/ask` | `{question, context_url?, gemini_api_key?}` | `SSE stream: text/event-stream` | FR4.3 |
-
-### ContentExtractionResponse schema
-
-```json
-{
-  "url": "string",
-  "content_type": "article | product | video",
-  "title": "string (Vietnamese if AI-normalized)",
-  "text": "string (raw extracted text)",
-  "summary": "string | null",
-  "metadata": {
-    "author": "string | null",
-    "date": "string | null",
-    "site_name": "string | null",
-    "price": "number | null",
-    "price_display": "string | null",
-    "currency": "string | null",
-    "rating": "number | null",
-    "brand": "string | null",
-    "review_count": "string | null",
-    "extraction_note": "SPA_PARTIAL | JINA_PARTIAL | PRICE_NOT_AVAILABLE | TRANSCRIPT_DISABLED | TRANSCRIPT_NOT_FOUND | TRANSCRIPT_ERROR | TRANSCRIPT_NOT_AVAILABLE | null",
-    "platform": "YouTube | TikTok | Vimeo | ...",
-    "channel": "string | null",
-    "transcript_language": "vi | en | null",
-    "is_auto_generated": "boolean",
-    "is_prediction": "boolean"
-  }
-}
-```
-
----
-
-## 11. Dependency & Tech Stack
-
-### Backend
-
-| Thư viện | Phiên bản | Mục đích | Module |
+| Phương thức | Endpoint | Nhiệm vụ | Module |
 |---|---|---|---|
-| `fastapi` | 0.104+ | Async web framework | Core |
-| `uvicorn` | 0.24+ | ASGI server | Core |
-| `pydantic` | 2.5+ | Validation & serialization | Core |
-| `pydantic-settings` | 2.0+ | Config từ env vars | Core |
-| `python-dotenv` | 1.0+ | Load `.env` file | Core |
-| `aiohttp` | 3.9+ | Async HTTP client (HTML fetching) | M3 |
-| `httpx` | 0.27+ | Sync HTTP client (Jina Reader) | M3 |
-| `trafilatura` | 1.6+ | Article text extraction | FR3.1 |
-| `newspaper3k` | 0.9+ | Article extraction fallback | FR3.1 |
-| `beautifulsoup4` | 4.12+ | HTML parsing (product extraction) | FR3.2 |
-| `youtube-transcript-api` | 0.6+ | YouTube subtitle fetching | FR3.3 |
-| `yt-dlp` | latest | Audio/video download | FR3.5 |
-| `google-genai` | latest | Gemini API client | M3, M4 |
-| `cachetools` | 5.3+ | TTL cache (Safe Browsing results) | FR2.1 |
-| `sentence-transformers` | 2.2+ | Local text embeddings | FR4.1 ✅ |
-| `chromadb` | 0.4+ | Local vector database | FR4.1 ✅ |
-
-### Frontend
-
-| Công nghệ | Mục đích |
-|---|---|
-| Chrome Extension Manifest V3 | Extension platform |
-| JavaScript (Vanilla ES6+) | No bundler/framework needed |
-| CSS3 | Popup styling |
-| `chrome.storage.local` | Decentralized local history (FR5.1 ✅) |
-| `chrome.runtime.connect()` | Long-lived port for Deep Scan |
-| `chrome.runtime.sendMessage()` | Standard short API calls |
+| `GET` | `/` | Kiểm tra trạng thái sống cơ bản của máy chủ | Core |
+| `GET` | `/api/health` | Trả thông tin dịch vụ, phiên bản và môi trường vận hành | Core |
+| `POST` | `/api/check-url-safety` | Kiểm tra URL độc hại qua Google Safe Browsing API v4 | FR2.1 |
+| `POST` | `/api/check-phishing` | Phát hiện liên kết ngụy trang qua đối chiếu domain hiển thị và domain đích | FR2.2 |
+| `POST` | `/api/extract-content` | Phân loại URL tự động, backend tải dữ liệu, trích xuất và tóm tắt AI | FR3.1–FR3.3 |
+| `POST` | `/api/extract-content-from-html` | Phân loại và trích xuất từ HTML đã được trình duyệt render sẵn | FR3.1–FR3.3 |
+| `POST` | `/api/extract-product` | Endpoint trích xuất chuyên biệt dành riêng cho trang sản phẩm | FR3.2 |
+| `POST` | `/api/summarize-from-metadata` | Tóm tắt dự đoán từ tiêu đề/mô tả video kèm cảnh báo clickbait | FR3.4 |
+| `POST` | `/api/rag/add-documents` | Phân mảnh, tạo embedding và lưu tài liệu vào ChromaDB | FR4.1 |
+| `POST` | `/api/rag/query` | Tìm kiếm ngữ nghĩa trả về top-3 đoạn văn bản kèm điểm tương đồng | FR4.2 |
+| `POST` | `/api/rag/ask` | Truy xuất ngữ cảnh và trả lời câu hỏi dạng SSE streaming thời gian thực | FR4.3 |
 
 ---
 
-## 12. Deployment Architecture
+## 9. Công nghệ & Kiến trúc Triển khai
+
+### 9.1 Kiến trúc Triển khai
 
 ```mermaid
 flowchart LR
-    subgraph Local["Máy người dùng (Local Only)"]
-        PY["FastAPI Backend\nlocalhost:8000"]
-        CR["Chrome Browser\nExtension installed"]
-        DB["Vector Database ❌\n(ChromaDB local files)"]
-        ENV["API Keys\n(.env file)"]
+    subgraph LocalMachine["Máy Người Dùng (100 phần trăm Local)"]
+        USER(["Người dùng"])
+        CHROME["Trình duyệt Chrome\n(Extension MV3 + Popup + Dashboard + Storage Cục bộ)"]
+        BACKEND["Máy chủ FastAPI Cục bộ\n(127.0.0.1:8000)"]
+        EMBED["Mô hình Embedding Cục bộ\n(all-MiniLM-L6-v2)"]
+        VDB["Kho Vector ChromaDB\n(Lưu trên ổ đĩa cục bộ)"]
     end
 
-    subgraph Cloud["Cloud (External APIs Only)"]
-        SB["Google Safe Browsing API"]
-        GM["Google Gemini API"]
-        JN["Jina Reader (r.jina.ai)"]
-        YT["YouTube Transcript API"]
+    subgraph CloudServices["Dịch vụ Bên ngoài (HTTPS)"]
+        SB["Google Safe Browsing API v4"]
+        GM["Các Nhà cung cấp LLM Ngoài\n(Gemini, OpenAI, Anthropic, DeepSeek, Groq, OpenRouter)"]
+        JN["Jina Reader API"]
+        YT["YouTube Transcript & oEmbed"]
+        WEB["Các Website Công khai"]
     end
 
-    CR <-->|"localhost:8000 / HTTP+CORS"| PY
-    PY --> ENV
-    PY <-->|"HTTPS"| SB
-    PY <-->|"HTTPS"| GM
-    PY <-->|"HTTPS"| JN
-    PY <-->|"HTTPS"| YT
-    PY <-->|"Local disk I/O"| DB
+    USER <-->|"Thao tác & Xem kết quả trực tiếp"| CHROME
+    CHROME <-->|"HTTP POST / JSON & SSE Stream"| BACKEND
+    CHROME <-->|"Fetch HTML/API với Cookie trình duyệt"| WEB
+    BACKEND <-->|"Encode / Vectors"| EMBED
+    BACKEND <-->|"Upsert / Query Chunks"| VDB
+    BACKEND <-->|"HTTPS Request & Response"| SB
+    BACKEND <-->|"HTTPS Request & Stream (hoặc Ollama Local)"| GM
+    BACKEND <-->|"HTTPS Request & Markdown"| JN
+    BACKEND <-->|"HTTPS Request & Transcript/oEmbed"| YT
+    BACKEND <-->|"HTTPS Request & HTML"| WEB
 ```
 
-**Không có:**
-- Cloud database
-- User authentication / accounts
-- Server-side session storage
-- Analytics / telemetry
+### 9.2 Quyết định Thiết kế & Phạm vi Mở rộng Tương lai
 
----
-
-## 13. Design Decisions & Tradeoffs
-
-| Quyết định | Lựa chọn | Lý do |
+| Quyết định | Lựa chọn hiện tại | Lý do |
 |---|---|---|
-| Extension vs Web app | Chrome Extension | Cần truy cập DOM, chạy trên mọi trang |
-| Backend framework | FastAPI | Async native, auto OpenAPI docs, Pydantic validation |
-| AI model | Gemini 3.5 Flash Lite / 3.5 Flash | Nhanh, hỗ trợ audio file, quota cao hơn, có fallback |
-| Config management | pydantic-settings | Type-safe, tự đọc env vars, không hardcode |
-| Prompt management | Tách ra `app/prompts/` | Thay đổi prompt không cần sửa business logic |
-| Parser centralization | `gemini_parser.py` | Tránh lặp logic splitlines() ở 4 summarizer |
-| API Gateway pattern | `app/gateway/` | Thay đổi phiên bản API chỉ sửa 1 chỗ |
-| Article extractor chính | Trafilatura | Tốt nhất cho news articles, loại boilerplate giỏi |
-| HTTP client cho Jina | httpx sync in executor | aiohttp và httpx async bị Cloudflare block; sync qua được |
-| Vector DB | ChromaDB | Chạy local, không cần server riêng, persistent |
-| Embedding model | all-MiniLM-L6-v2 | ~80MB, fast inference, đủ tốt cho tiếng Việt |
-| Deep Scan transport | Long-lived port (connect) | Short message timeout 5 phút; page CSP block fetch to localhost |
-| API key management | BYOK per-request | Không lưu key phía server, privacy-first |
-| Knowledge base | chrome.storage.local | Fully decentralized, no tracking, no backend dependency |
-| Frontend architecture | 3-layer (View/Controller/Service) | SRP, dễ test, tái sử dụng được service layer |
-
----
-
-## 14. Testing & Benchmarking Infrastructure
-
-| File / Thư mục | Mục đích |
-|---|---|
-| `TEST_AND_BENCHMARK.md` | Kế hoạch kiểm thử chi tiết (7 Suites, 52 test cases) và báo cáo kết quả Benchmark hiệu năng (`BM-01` → `BM-10`). |
-| `run_test_and_benchmark.py` | Script kiểm thử tự động & đo kiểm hiệu năng toàn hệ thống, in kết quả trực tiếp ra CMD và tự động cập nhật `TEST_AND_BENCHMARK.md`. |
-| `benchmarks/research/RESEARCH_REPORT.md` | Báo cáo đánh giá chất lượng theo hướng nghiên cứu thực nghiệm (`E1`, `E1b`, `E2`, `E3`, `E4`, `E5`, `E6`) kèm khoảng tin cậy Bootstrap 95% và kiểm định McNemar. |
-| `benchmarks/research/run_research_benchmark.py` | Script thực nghiệm nghiên cứu đối chiếu các baseline, ablation và datasets có nhãn (`phishing.json`, `clickbait.json`, `corpus.json`). |
-| `test.html` & `test_pages/` | Bảng điều khiển kiểm thử trực quan và các trang HTML mẫu cục bộ (phục vụ qua `/test-pages/*`) để kiểm thử Alt+Hover thực tế. |
-
----
-
-*Tài liệu này mô tả thiết kế đích của hệ thống HoverAI (5 modules). Các phần đánh dấu ❌ là kế hoạch thiết kế chưa được triển khai.*
+| Kiến trúc tích hợp ngoài & Đa mô hình | Cô lập hoàn toàn ở tầng API Gateway (`contextvars` theo từng request) | Hỗ trợ 8 nhà cung cấp AI (Gemini, OpenAI, Claude, DeepSeek, Groq, OpenRouter, Ollama, Custom) mà không làm xáo trộn tầng Service |
+| Bảo mật API Key phía Extension | Chỉ Background Service Worker & Dashboard đọc/gắn Key | Ngăn API key đi vào bộ nhớ Content Script trên các tab web mở sẵn, tuân thủ nguyên tắc tối thiểu đặc quyền |
+| Phím kích hoạt Hover đa nền tảng | Mặc định `Alt / Option`, tùy chỉnh sang `Ctrl`, `Shift`, `Cmd/Meta`, tổ hợp hoặc phím tự chọn | Tránh xung đột thao tác tải file của phím `Option` trên macOS hoặc thói quen bàn phím khác nhau; đồng bộ tức thời qua `chrome.storage.onChanged` |
+| Kiểm tra an toàn URL | Fail-closed + TTL Cache 1 giờ | Không kết luận "an toàn" khi quá hạn hoặc thiếu key; cache giảm độ trễ khi người dùng hover lại |
+| Lấy HTML trang web | Ưu tiên Extension fetch bằng Cookie, dự phòng Backend + Jina Reader + DOM Fallback | Vượt qua các trang SPA hoặc trang yêu cầu phiên đăng nhập cá nhân trên trình duyệt |
+| Vector Search & Embedding | ChromaDB + `all-MiniLM-L6-v2` chạy cục bộ | Tiết kiệm chi phí API embedding, không đẩy dữ liệu thô ra cloud ngoài bước tóm tắt/hỏi đáp |
+| Truyền tải Chat RAG | Service Worker Long-lived Port + `ready` Handshake + Keepalive 20s + Chờ Index | Tránh timeout request ngắn, tránh lỗi SW MV3 ngủ đông và ngăn truy vấn trước khi tài liệu index xong |
+| Phân tích âm thanh Video (Deep Scan) | Tạm gác sang giai đoạn phát triển sau | Tập trung đảm bảo độ ổn định cho các luồng lõi phục vụ báo cáo; video không phụ đề chỉ xử lý ở mức metadata |

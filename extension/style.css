@@ -18,6 +18,7 @@
 
 /* Module 1/2: header hiển thị trạng thái bảo mật và nút placeholder Module 5. */
 .hoverai-header {
+  flex-shrink: 0;
   padding: 12px 16px;
   background: #f8fafc;
   border-bottom: 1px solid #e2e8f0;
@@ -48,12 +49,17 @@
 
 /* Module 3, FR3.1: vùng preview nội dung trích xuất. */
 .hoverai-summary {
+  flex: 1 1 auto;
   padding: 16px;
   font-size: 14px;
   line-height: 1.5;
   color: #334155;
   border-bottom: 1px solid #e2e8f0;
   min-height: 60px;
+  max-height: 42vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  word-break: break-word;
 }
 
 /* Module 3, FR3.1: trạng thái lấy nội dung nằm dưới kết quả bảo mật. */
@@ -68,6 +74,7 @@
 
 /* Module 4, FR4.3: khung chat RAG streaming. */
 .hoverai-chat-area {
+  flex-shrink: 0;
   padding: 12px 16px;
   display: flex;
   flex-direction: column;
@@ -75,8 +82,9 @@
   background: #fff;
 }
 .chat-history {
-  max-height: 180px; 
+  max-height: 22vh;
   overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -86,7 +94,7 @@
 .msg-user { background: #3b82f6; color: white; align-self: flex-end; }
 .msg-ai { background: #f1f5f9; color: #1e293b; align-self: flex-start; }
 
-.chat-input-box { display: flex; gap: 8px; margin-top: 5px; }
+.chat-input-box { flex-shrink: 0; display: flex; gap: 8px; margin-top: 5px; }
 .chat-input-box input {
   flex: 1; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; outline: none; font-size: 13px;
 }

@@ -68,6 +68,17 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         return false;
     }
 
+    // Kiểm tra trạng thái đã cấu hình AI hay chưa (không trả API key về Content Script)
+    if (message?.type === 'hoverai-get-llm-status') {
+        getStoredLlmConfig().then((cfg) => {
+            sendResponse({
+                ok: true,
+                configured: Boolean(cfg.gemini_api_key || cfg.llm_provider === 'ollama'),
+            });
+        });
+        return true;
+    }
+
     // -----------------------------------------------------------------------
     // Phương án 2: Shopee internal JSON API
     // -----------------------------------------------------------------------
@@ -167,7 +178,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
             const payload = Object.assign({}, message.body || {});
             if (API_PATHS_WITH_BYOK.has(message.path)) {
                 const storedCfg = await getStoredLlmConfig();
-                if (!payload.gemini_api_key && storedCfg.gemini_api_key) {
+                if (storedCfg.gemini_api_key) {
                     payload.gemini_api_key = storedCfg.gemini_api_key;
                 }
                 if (!payload.llm_provider && storedCfg.llm_provider) {
@@ -239,7 +250,7 @@ async function streamRagChat(port, message) {
             body: JSON.stringify({
                 question: message.question,
                 url: message.url || undefined,
-                gemini_api_key: message.gemini_api_key || storedCfg.gemini_api_key || undefined,
+                gemini_api_key: storedCfg.gemini_api_key || undefined,
                 llm_provider: message.llm_provider || storedCfg.llm_provider || undefined,
                 llm_model: message.llm_model || storedCfg.llm_model || undefined,
                 llm_base_url: message.llm_base_url || storedCfg.llm_base_url || undefined,

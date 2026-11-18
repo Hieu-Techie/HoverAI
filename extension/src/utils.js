@@ -1,4 +1,4 @@
-﻿function extractAndNormalizeURL(linkElement) {
+function extractAndNormalizeURL(linkElement) {
     // FR1.2: lấy href, xử lý URL tương đối và chỉ nhận HTTP(S).
     let href = linkElement.href || linkElement.getAttribute('href') || '';
 
@@ -65,12 +65,42 @@ function calculateSmartPosition(mouseClientX, mouseClientY) {
     return { left, top };
 }
 
+function clampPopupPosition(left, top, actualWidth, actualHeight) {
+    const maxLeft = Math.max(PADDING, window.innerWidth - actualWidth - PADDING);
+    const maxTop = Math.max(PADDING, window.innerHeight - actualHeight - PADDING);
+    return {
+        left: Math.max(PADDING, Math.min(left, maxLeft)),
+        top: Math.max(PADDING, Math.min(top, maxTop)),
+    };
+}
+
+function sanitizeExtractUrl(rawUrl) {
+    if (!rawUrl || typeof rawUrl !== 'string' || !/^https?:\/\//i.test(rawUrl)) {
+        return 'http://localhost/local-page';
+    }
+    if (rawUrl.length <= EXTRACT_URL_MAX_CHARS) return rawUrl;
+    try {
+        const parsed = new URL(rawUrl);
+        const baseUrl = `${parsed.origin}${parsed.pathname}`;
+        if (baseUrl.length <= EXTRACT_URL_MAX_CHARS) return baseUrl;
+        const shopeeMatch = parsed.pathname.match(/-i\.(\d+)\.(\d+)/);
+        if (shopeeMatch) {
+            const suffix = shopeeMatch[0];
+            const headLen = Math.max(0, EXTRACT_URL_MAX_CHARS - suffix.length);
+            return baseUrl.slice(0, headLen) + suffix;
+        }
+        return baseUrl.slice(0, EXTRACT_URL_MAX_CHARS);
+    } catch {
+        return rawUrl.slice(0, EXTRACT_URL_MAX_CHARS);
+    }
+}
+
 function getSiteName(url, backendSiteName) {
     if (backendSiteName) return backendSiteName;
     try {
-        const hostname = new URL(url).hostname.replace(/^www\./, '');
+        const hostname = new URL(url).hostname.replace(/^www\./, '').toLowerCase();
         const knownSites = {
-            'shopee.vn': 'Shopee', 'shopee.com': 'Shopee',
+            'shopee.vn': 'Shopee', 'shopee.com': 'Shopee', 'shp.ee': 'Shopee',
             'lazada.vn': 'Lazada', 'lazada.com': 'Lazada',
             'tiki.vn': 'Tiki', 'sendo.vn': 'Sendo',
             'facebook.com': 'Facebook', 'fb.com': 'Facebook',
@@ -89,10 +119,42 @@ function getSiteName(url, backendSiteName) {
             'cellphones.com.vn': 'CellphoneS', 'fptshop.com.vn': 'FPT Shop',
         };
         if (knownSites[hostname]) return knownSites[hostname];
+        for (const [domain, label] of Object.entries(knownSites)) {
+            if (hostname.endsWith(`.${domain}`)) return label;
+        }
         const name = hostname.split('.')[0];
         return name.charAt(0).toUpperCase() + name.slice(1);
     } catch {
         return 'trang này';
     }
+}
+
+const HOVER_TRIGGER_MODIFIERS = {
+    alt: (event, altFallback) => Boolean(event?.altKey || altFallback),
+    ctrl: (event) => Boolean(event?.ctrlKey),
+    shift: (event) => Boolean(event?.shiftKey),
+    meta: (event) => Boolean(event?.metaKey),
+    alt_shift: (event) => Boolean(event?.altKey && event?.shiftKey),
+    ctrl_shift: (event) => Boolean(event?.ctrlKey && event?.shiftKey),
+};
+
+function matchesCustomTriggerKey(keyboardEvent, triggerConfig) {
+    if (!keyboardEvent || !triggerConfig) return false;
+    if (triggerConfig.customCode && keyboardEvent.code === triggerConfig.customCode) {
+        return true;
+    }
+    if (triggerConfig.customKey && keyboardEvent.key) {
+        return keyboardEvent.key.toLowerCase() === triggerConfig.customKey.toLowerCase();
+    }
+    return false;
+}
+
+function isHoverTriggerActive(mouseEvent, triggerConfig, altFallbackPressed, customKeyPressed) {
+    const mode = triggerConfig?.mode || DEFAULT_HOVER_TRIGGER_MODE;
+    if (mode === 'custom') {
+        return Boolean((triggerConfig?.customCode || triggerConfig?.customKey) && customKeyPressed);
+    }
+    const matcher = HOVER_TRIGGER_MODIFIERS[mode] || HOVER_TRIGGER_MODIFIERS[DEFAULT_HOVER_TRIGGER_MODE];
+    return matcher(mouseEvent, altFallbackPressed);
 }
 

@@ -8,6 +8,7 @@ function showContentResult(result) {
         showArticleResult(result);
     }
     setChatEnabled(true);
+    ensurePopupInViewport();
 }
 
 function showArticleResult(result) {
@@ -26,8 +27,10 @@ function showArticleResult(result) {
     }
     if (result.summary) {
         lines.push(`\nTóm tắt:\n${result.summary}`);
+    } else if (hasConfiguredApiKey) {
+        lines.push('\nℹ️ Chưa tạo được tóm tắt AI cho bài viết này (nội dung hạn chế hoặc dịch vụ AI đang bận).');
     } else {
-        lines.push('\nChưa có bản tóm tắt. Hãy cấu hình Gemini API Key trong phần Cài đặt để bật tính năng này.');
+        lines.push('\nChưa có bản tóm tắt. Hãy cấu hình API Key trong phần Cài đặt để bật tính năng này.');
     }
     contentStatus.textContent = lines.join('\n');
 }
@@ -46,7 +49,7 @@ function showProductResult(result) {
     if (rating) lines.push(`Đánh giá: ${rating}`);
 
     if (note === 'SPA_PARTIAL') {
-        lines.push(`\n🔐 ${siteName} yêu cầu đăng nhập để xem nội dung.\nHãy mở trang và đăng nhập, sau đó nhấn icon HoverAI để phân tích đầy đủ.`);
+        lines.push(`\nℹ️ ${siteName} hạn chế xem trước thông tin trực tiếp từ liên kết ngoài.\nHãy mở trang rồi nhấn icon HoverAI trên thanh công cụ để xem đầy đủ.`);
     } else if (note === 'JINA_PARTIAL') {
         lines.push(`\nℹ️ Giá và đánh giá chưa lấy được từ ${siteName}.\nMở trang và nhấn icon HoverAI để xem đầy đủ.`);
     } else if (note === 'PRICE_NOT_AVAILABLE') {
@@ -56,7 +59,11 @@ function showProductResult(result) {
     if (result.summary) {
         lines.push(`\nPhân tích AI:\n${result.summary}`);
     } else if (note !== 'SPA_PARTIAL') {
-        lines.push('\nChưa có phân tích AI. Hãy cấu hình Gemini API Key trong phần Cài đặt để bật tính năng này.');
+        if (hasConfiguredApiKey) {
+            lines.push('\nℹ️ Chưa tạo được phân tích AI cho liên kết này (dữ liệu trang bị giới hạn hoặc dịch vụ AI đang bận).');
+        } else {
+            lines.push('\nChưa có phân tích AI. Hãy cấu hình API Key trong phần Cài đặt để bật tính năng này.');
+        }
     }
     contentStatus.textContent = lines.join('\n');
 }
@@ -64,30 +71,40 @@ function showProductResult(result) {
 function showContentError(error, securityResult = null) {
     const reason = error.message || 'CONTENT_EXTRACTION_FAILED';
     contentStatus.className = 'content-status content-error';
-    const siteName = getSiteName(currentLinkData?.href || '', null);
+    const siteName = getSiteName(currentLinkData?.href || window.location.href || '', null);
 
     if (reason === 'REQUEST_TIMEOUT') {
         const timeoutSeconds = Math.round(CONTENT_API_TIMEOUT_MS / 1000);
         contentStatus.textContent = `${siteName} phản hồi quá chậm (>${timeoutSeconds}s).\nBạn có thể mở trang rồi nhấn icon HoverAI để phân tích trực tiếp.`;
-        return;
-    }
-    const messages = {
-        PRODUCT_FETCH_FAILED: `${siteName} cần mở trang mới có thể xem thông tin sản phẩm.\nHãy nhấn vào link, sau đó nhấn icon HoverAI trên thanh công cụ.`,
-        SOURCE_BOT_CHALLENGE: `${siteName} đang chặn truy cập tự động (Cloudflare/CAPTCHA).\nHãy mở trang trực tiếp rồi dùng icon HoverAI.`,
-        SOURCE_CONTENT_EMPTY: `${siteName} yêu cầu đăng nhập hoặc cần JavaScript để tải nội dung.\nHãy mở trang, đăng nhập (nếu cần), rồi nhấn icon HoverAI.`,
-        CONTENT_NOT_FOUND: `Không tìm thấy nội dung phù hợp trên ${siteName}.`,
-        CONTENT_TYPE_VIDEO_UNSUPPORTED: `Đây là link video trên ${siteName}. Tính năng xử lý video sẽ ra mắt ở phiên bản tiếp theo.`,
-        SOURCE_TIMEOUT: `${siteName} phản hồi quá chậm. Thử lại hoặc mở trang trực tiếp.`,
-        SOURCE_UNAVAILABLE: `Không thể kết nối tới ${siteName}. Kiểm tra kết nối mạng hoặc thử lại sau.`,
-        CONTENT_TIMEOUT: `Xử lý nội dung từ ${siteName} mất quá nhiều thời gian. Thử lại sau.`,
-    };
-    contentStatus.textContent = messages[reason] || `Không thể lấy nội dung từ ${siteName}: ${reason}`;
+    } else {
+        const messages = {
+            PRODUCT_FETCH_FAILED: `${siteName} cần mở trang mới có thể xem thông tin sản phẩm.\nHãy nhấn vào link, sau đó nhấn icon HoverAI trên thanh công cụ.`,
+            SOURCE_BOT_CHALLENGE: `${siteName} yêu cầu xác minh người dùng khi xem từ bên ngoài.\nHãy mở trang trực tiếp rồi nhấn biểu tượng HoverAI trên thanh công cụ.`,
+            SOURCE_CONTENT_EMPTY: `${siteName} hạn chế xem trước nội dung hoặc yêu cầu đăng nhập.\nHãy mở trang trực tiếp, đăng nhập (nếu cần) rồi nhấn biểu tượng HoverAI.`,
+            CONTENT_NOT_FOUND: `Không tìm thấy nội dung phù hợp trên ${siteName}.`,
+            CONTENT_TYPE_VIDEO_UNSUPPORTED: `Đây là link video trên ${siteName}. Tính năng xử lý video sẽ ra mắt ở phiên bản tiếp theo.`,
+            SOURCE_TIMEOUT: `${siteName} phản hồi quá chậm. Thử lại hoặc mở trang trực tiếp.`,
+            SOURCE_UNAVAILABLE: `Không thể kết nối tới ${siteName}. Kiểm tra kết nối mạng hoặc thử lại sau.`,
+            CONTENT_TIMEOUT: `Xử lý nội dung từ ${siteName} mất quá nhiều thời gian. Thử lại sau.`,
+        };
+        contentStatus.textContent = messages[reason] || `Chưa thể xem trước nội dung từ ${siteName}.\nBạn có thể mở trang trực tiếp rồi nhấn biểu tượng HoverAI để xem đầy đủ.`;
 
-    const linkIsSafe = securityResult?.safety?.safe === true
-        && securityResult?.phishing?.is_phishing === false;
-    if (linkIsSafe && reason !== 'SOURCE_BOT_CHALLENGE') {
-        contentStatus.textContent += `\n✅ Link đã xác minh an toàn. Mở trang ${siteName} rồi nhấn icon HoverAI để phân tích đầy đủ.`;
+        const linkIsSafe = securityResult?.safety?.safe === true
+            && securityResult?.phishing?.is_phishing === false;
+        if (linkIsSafe && reason !== 'SOURCE_BOT_CHALLENGE') {
+            contentStatus.textContent += `\n✅ Link đã xác minh an toàn. Mở trang ${siteName} rồi nhấn icon HoverAI để phân tích đầy đủ.`;
+        }
     }
+    ensurePopupInViewport();
+}
+
+function getThreatLabel(threatType) {
+    const threatLabels = {
+        MALWARE: 'phần mềm độc hại',
+        SOCIAL_ENGINEERING: 'lừa đảo giả mạo',
+        UNWANTED_SOFTWARE: 'phần mềm không mong muốn',
+    };
+    return threatLabels[threatType] || 'nội dung nguy hiểm';
 }
 
 function showSecurityResult(result) {
@@ -101,32 +118,31 @@ function showSecurityResult(result) {
         statusText.textContent = 'CẢNH BÁO: Phát hiện liên kết lừa đảo';
         statusText.className = 'status-danger';
         summaryBox.textContent = phishing.mismatch_warning;
-        return;
-    }
-    if (cannotVerify) {
+    } else if (cannotVerify) {
         statusIcon.textContent = '⚠️';
         statusText.textContent = 'Không thể xác minh an toàn';
         statusText.className = 'status-loading';
-        summaryBox.textContent = `Không thể hoàn tất kiểm tra: ${safety.threat_type}. Hãy kiểm tra backend và API key.`;
-        return;
+        summaryBox.textContent = 'Chưa thể kiểm tra độ an toàn của liên kết lúc này. Hãy cẩn trọng khi truy cập trang lạ.';
+    } else {
+        statusIcon.textContent = safety.safe ? '✅' : '⚠️';
+        statusText.textContent = safety.safe ? 'Liên kết an toàn' : 'CẢNH BÁO: Liên kết nguy hiểm';
+        statusText.className = safety.safe ? 'status-safe' : 'status-danger';
+        summaryBox.textContent = safety.safe
+            ? 'Không phát hiện mối nguy hại nào trên liên kết này.'
+            : `Cảnh báo: Phát hiện nguy cơ ${getThreatLabel(safety.threat_type)} trên liên kết này.`;
     }
-
-    statusIcon.textContent = safety.safe ? '✅' : '⚠️';
-    statusText.textContent = safety.safe ? 'Liên kết an toàn' : 'CẢNH BÁO: URL nguy hiểm';
-    statusText.className = safety.safe ? 'status-safe' : 'status-danger';
-    summaryBox.textContent = safety.safe
-        ? 'Safe Browsing không phát hiện mối đe dọa đã biết trên URL này.'
-        : `Safe Browsing phát hiện mối đe dọa: ${safety.threat_type}.`;
+    ensurePopupInViewport();
 }
 
 function showBlockedUnsafeContent(securityResult) {
     contentStatus.className = 'content-status content-error';
     if (securityResult?.phishing?.is_phishing) {
-        contentStatus.textContent = '🛑 Đã chặn tải nội dung trang đích vì phát hiện dấu hiệu giả mạo tên miền (Phishing). Tuyệt đối không nhập mật khẩu hoặc thông tin cá nhân trên trang này.';
-        return;
+        contentStatus.textContent = '🛑 Đã dừng tải trang này vì phát hiện dấu hiệu giả mạo địa chỉ web. Tuyệt đối không nhập mật khẩu hoặc thông tin cá nhân tại đây.';
+    } else {
+        const threatLabel = getThreatLabel(securityResult?.safety?.threat_type);
+        contentStatus.textContent = `🛑 Đã dừng tải trang này để bảo vệ thiết bị của bạn khỏi ${threatLabel}.`;
     }
-    const threat = securityResult?.safety?.threat_type || 'DANGEROUS';
-    contentStatus.textContent = `🛑 Đã chặn tải nội dung trang đích để bảo vệ thiết bị của bạn (Mối đe dọa: ${threat}).`;
+    ensurePopupInViewport();
 }
 
 function showVideoResult(result) {
@@ -147,10 +163,10 @@ function showVideoResult(result) {
     if (meta.clickbait_warning) {
         lines.push(`\n⚠️ Cảnh báo Giật tít / Đánh tráo khái niệm:\n${meta.clickbait_warning}`);
     }
-    if (note === 'TRANSCRIPT_DISABLED') lines.push('\n⚠️ Video đã tắt phụ đề. Không thể lấy transcript.');
-    else if (note === 'TRANSCRIPT_NOT_FOUND') lines.push('\n⚠️ Video không có phụ đề/transcript.');
-    else if (note === 'TRANSCRIPT_ERROR') lines.push('\n⚠️ Lỗi khi lấy transcript. Hãy thử lại sau.');
-    else if (note === 'TRANSCRIPT_NOT_AVAILABLE') lines.push('\nℹ️ Nền tảng này không hỗ trợ lấy transcript trực tiếp.');
+    if (note === 'TRANSCRIPT_DISABLED') lines.push('\n⚠️ Video này đã tắt phụ đề nên chưa thể tóm tắt chi tiết.');
+    else if (note === 'TRANSCRIPT_NOT_FOUND') lines.push('\n⚠️ Video này chưa có phụ đề.');
+    else if (note === 'TRANSCRIPT_ERROR') lines.push('\n⚠️ Chưa lấy được phụ đề của video. Bạn hãy thử lại sau nhé.');
+    else if (note === 'TRANSCRIPT_NOT_AVAILABLE') lines.push('\nℹ️ Trang này chưa hỗ trợ lấy phụ đề tự động.');
     else if (lang) {
         const langDisplay = lang.startsWith('vi') ? 'Tiếng Việt' : lang.startsWith('en') ? 'Tiếng Anh' : lang;
         lines.push(`Phụ đề: ${langDisplay}${meta.is_auto_generated ? ' (tự động)' : ''}`);
@@ -167,9 +183,13 @@ function showVideoResult(result) {
         lines.push(result.summary);
     } else {
         const noTranscriptNoData = note === 'TRANSCRIPT_DISABLED' || note === 'TRANSCRIPT_NOT_FOUND';
-        lines.push(noTranscriptNoData
-            ? '\nKhông thể tóm tắt chi tiết vì video không có phụ đề.'
-            : '\nChưa có phân tích AI. Hãy cấu hình Gemini API Key trong phần Cài đặt để bật tính năng này.');
+        if (noTranscriptNoData) {
+            lines.push('\nKhông thể tóm tắt chi tiết vì video không có phụ đề.');
+        } else if (hasConfiguredApiKey) {
+            lines.push('\nℹ️ Chưa tạo được phân tích AI cho liên kết này (dữ liệu trang bị giới hạn hoặc dịch vụ AI đang bận).');
+        } else {
+            lines.push('\nChưa có phân tích AI. Hãy cấu hình API Key trong phần Cài đặt để bật tính năng này.');
+        }
     }
 
     contentStatus.textContent = lines.join('\n');
@@ -192,13 +212,14 @@ function showCurrentPageResult(result) {
 function showAnalysisConnectionError(error) {
     const isTimeout = error?.message === 'REQUEST_TIMEOUT';
     statusIcon.textContent = '⚠️';
-    statusText.textContent = isTimeout ? 'Kiểm tra bảo mật quá chậm' : 'Không thể kết nối backend';
+    statusText.textContent = isTimeout ? 'Kiểm tra bảo mật quá chậm' : 'Chưa kết nối được dịch vụ';
     statusText.className = 'status-loading';
     summaryBox.textContent = isTimeout
-        ? 'Kiểm tra bảo mật mất quá nhiều thời gian. Mạng hoặc backend đang tải nặng. Thử lại sau vài giây.'
-        : 'Không thể kết nối tới backend. Hãy đảm bảo backend đang chạy.';
+        ? 'Kiểm tra an toàn mất quá nhiều thời gian. Đường truyền hoặc dịch vụ đang bận, bạn hãy thử lại sau vài giây.'
+        : 'Chưa kết nối được với dịch vụ HoverAI trên máy. Hãy kiểm tra xem ứng dụng đã bật chưa.';
+    ensurePopupInViewport();
 }
 
 function showShopEnrichmentLoading() {
-    contentStatus.textContent = '🛒 Đang truy vấn API Shopee...';
+    contentStatus.textContent = '🛒 Đang lấy thêm thông tin sản phẩm từ Shopee...';
 }

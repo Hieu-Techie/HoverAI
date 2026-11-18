@@ -19,6 +19,53 @@ from app.gateway.reader_gateway import (
 # Kiểu dữ liệu chuẩn hóa đầu ra
 # ---------------------------------------------------------------------------
 
+_GENERIC_SITE_TITLES = {
+    "shopee",
+    "shopee việt nam",
+    "shopee viet nam",
+    "shopee.vn",
+    "lazada",
+    "lazada việt nam",
+    "lazada viet nam",
+    "lazada.vn",
+    "tiki",
+    "tiki.vn",
+    "sendo",
+    "sendo.vn",
+}
+
+_GENERIC_TITLE_PREFIXES = (
+    "shopee việt nam |",
+    "shopee việt nam -",
+    "shopee viet nam |",
+    "shopee viet nam -",
+    "shopee |",
+    "shopee -",
+    "lazada việt nam |",
+    "lazada việt nam -",
+    "đăng nhập",
+    "dang nhap",
+    "login",
+    "sign in",
+    "truy cập trang web",
+    "just a moment",
+)
+
+
+def _is_generic_site_title(candidate: Optional[str], site_name: Optional[str] = None) -> bool:
+    """Trả True nếu tiêu đề chỉ là tên sàn TMĐT, trang chủ hoặc màn hình đăng nhập."""
+    if not candidate:
+        return True
+    normalized = " ".join(candidate.strip().lower().split())
+    if not normalized:
+        return True
+    if site_name and normalized == site_name.strip().lower():
+        return True
+    if normalized in _GENERIC_SITE_TITLES:
+        return True
+    return normalized.startswith(_GENERIC_TITLE_PREFIXES)
+
+
 def _empty_product() -> Dict[str, Optional[str]]:
     return {
         "name": None,
@@ -136,10 +183,12 @@ def _parse_opengraph(soup: BeautifulSoup) -> Dict[str, Optional[str]]:
     Không dùng <title> tag ở đây — sẽ được xử lý với logic strip suffix ở lớp 4.
     """
     result = _empty_product()
-    result["name"] = (
+    result["site_name"] = _meta(soup, prop="og:site_name")
+    raw_name = (
         _meta(soup, prop="og:title")
         or _meta(soup, name="twitter:title")
     )
+    result["name"] = None if _is_generic_site_title(raw_name, result["site_name"]) else raw_name
     result["description"] = (
         _meta(soup, prop="og:description")
         or _meta(soup, name="description")
@@ -149,7 +198,6 @@ def _parse_opengraph(soup: BeautifulSoup) -> Dict[str, Optional[str]]:
         _meta(soup, prop="og:image")
         or _meta(soup, name="twitter:image")
     )
-    result["site_name"] = _meta(soup, prop="og:site_name")
 
     # Giá: OpenGraph Commerce / Facebook / Shopee format
     price = (
@@ -238,7 +286,11 @@ def _extract_name_fallback(soup: BeautifulSoup, site_name: Optional[str]) -> Opt
     h1 = soup.find("h1")
     if h1:
         name = h1.get_text(strip=True)
-        if name and len(name) > settings.extraction.product_h1_min_chars:
+        if (
+            name
+            and len(name) > settings.extraction.product_h1_min_chars
+            and not _is_generic_site_title(name, site_name)
+        ):
             return name
 
     # Thử thẻ <title> — lọc bỏ hậu tố thương hiệu site (VD: " | Shopee", " - Tiki")
@@ -249,12 +301,32 @@ def _extract_name_fallback(soup: BeautifulSoup, site_name: Optional[str]) -> Opt
         if not cleaned:
             cleaned = raw_title
 
-        # Nếu kết quả chỉ là tên site (ngắn hoặc trùng site_name) → bỏ qua
-        if site_name and cleaned.lower() == site_name.lower():
+        # Nếu kết quả chỉ là tên site/đăng nhập (ngắn hoặc trùng site_name) → bỏ qua
+        if _is_generic_site_title(cleaned, site_name):
             return None
         if len(cleaned) > settings.extraction.product_title_min_chars:
             return cleaned
 
+    return None
+
+
+def _extract_name_from_url_slug(url: str) -> Optional[str]:
+    """Lấy tên sản phẩm từ URL slug Shopee (dạng /ten-san-pham-i.shopId.itemId) khi HTML tĩnh bị trống."""
+    import re as _re
+    from urllib.parse import unquote, urlparse
+
+    path = unquote(urlparse(url).path or "")
+    match = _re.search(r"/([^/]+?)-i\.\d+\.\d+$", path, _re.IGNORECASE)
+    if not match:
+        return None
+
+    slug = match.group(1).replace("-", " ").replace("_", " ")
+    cleaned = " ".join(slug.split()).strip()
+    if (
+        len(cleaned) > settings.extraction.product_title_min_chars
+        and not _is_generic_site_title(cleaned)
+    ):
+        return cleaned
     return None
 
 
@@ -276,9 +348,12 @@ def extract_product_from_html(url: str, html: str) -> Dict[str, Any]:
     _merge(product, og)
     _merge(product, micro)
 
-    # Lớp 4: fallback h1/title nếu chưa có tên.
+    # Lớp 4: fallback h1/title hoặc URL slug nếu chưa có tên.
     if not product.get("name"):
-        fallback_name = _extract_name_fallback(soup, product.get("site_name"))
+        fallback_name = (
+            _extract_name_fallback(soup, product.get("site_name"))
+            or _extract_name_from_url_slug(url)
+        )
         if fallback_name:
             product["name"] = fallback_name
 
@@ -314,7 +389,7 @@ async def _jina_enrich_product(url: str, product: Dict[str, Any]) -> None:
     name_found = parse_title_from_markdown(markdown, strip_site_suffix=True)
     desc_found = parse_first_paragraph(markdown)
 
-    if name_found and not product.get("name"):
+    if name_found and not _is_generic_site_title(name_found, product.get("site_name")) and not product.get("name"):
         product["name"] = name_found
         product["extraction_note"] = "JINA_PARTIAL"
     if desc_found and not product.get("description"):
@@ -340,9 +415,10 @@ async def fetch_and_extract_product(url: str) -> Dict[str, Any]:
         raise RuntimeError(f"PRODUCT_FETCH_FAILED: {result.error}")
     if result.status_code >= 400:
         raise RuntimeError(f"PRODUCT_FETCH_FAILED: HTTP {result.status_code}")
+    effective_url = result.final_url or url
     html = result.body.decode(result.charset or "utf-8", errors="replace")
 
-    product = extract_product_from_html(url, html)
+    product = extract_product_from_html(effective_url, html)
 
     has_name = bool(product.get("name"))
     has_price = bool(product.get("price"))
@@ -350,7 +426,7 @@ async def fetch_and_extract_product(url: str) -> Dict[str, Any]:
     if not has_name:
         # Lớp 5: Jina Reader — render JavaScript để lấy tên từ SPA.
         product["extraction_note"] = "SPA_PARTIAL"
-        await _jina_enrich_product(url, product)
+        await _jina_enrich_product(effective_url, product)
         has_name = bool(product.get("name"))
 
     if not has_name:

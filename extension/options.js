@@ -12,6 +12,17 @@
 const OPT_SESSION_KEY = 'hoverai_sessions';           // phải khớp với SESSION_STORAGE_KEY trong config.js
 const OPT_API_KEY_KEY = 'hoverai_gemini_key';         // khóa lưu API key tương thích ngược
 const OPT_LLM_SETTINGS_KEY = 'hoverai_llm_settings';  // khóa lưu cấu hình đa mô hình (provider, model, base_url, keys)
+const OPT_HOVER_TRIGGER_KEY = 'hoverai_hover_trigger'; // khóa lưu cấu hình phím kích hoạt Hover (khớp HOVER_TRIGGER_STORAGE_KEY)
+const DEFAULT_HOVER_TRIGGER_MODE = 'alt';             // phím kích hoạt mặc định: Alt / Option
+const HOVER_TRIGGER_LABELS = {
+    alt: 'Alt / Option + Hover',
+    ctrl: 'Ctrl + Hover',
+    shift: 'Shift + Hover',
+    meta: 'Cmd (⌘) / Windows + Hover',
+    alt_shift: 'Alt + Shift + Hover',
+    ctrl_shift: 'Ctrl + Shift + Hover',
+    custom: 'Phím tự chọn + Hover',
+};
 const OPT_MAX_SESSIONS = 100;                         // số phiên tối đa lưu trữ (phiên)
 const OPT_SUMMARY_MAX = 200;                          // max ký tự preview summary trên card (chars)
 const OPT_TITLE_MAX = 80;                             // max ký tự title trên card (chars)
@@ -23,6 +34,7 @@ const OPT_DAYS_IN_WEEK = 7;                           // số ngày trong bộ l
 const OPT_DAYS_IN_MONTH = 30;                         // số ngày trong bộ lọc tháng (ngày)
 
 const DEFAULT_PROVIDER = 'gemini';
+const CUSTOM_MODEL_OPTION = '__custom__';             // giá trị đại diện tùy chọn tự nhập tên model khác
 const DEFAULT_MODEL_BY_PROVIDER = {
     gemini: 'gemini-3.5-flash-lite',
     openai: 'gpt-4o-mini',
@@ -164,6 +176,12 @@ let llmSettingsState = {
     models_by_provider: {},
     base_urls_by_provider: {},
 };
+let hoverTriggerState = {
+    mode: DEFAULT_HOVER_TRIGGER_MODE,
+    customKey: '',
+    customCode: '',
+    customLabel: '',
+};
 
 // =====================================================================
 // DOM refs
@@ -184,8 +202,8 @@ const sessionCount     = $('session-count-label');
 const maxDisplay       = $('max-sessions-display');
 
 const llmProviderSelect = $('llm-provider');
+const llmModelSelect    = $('llm-model-select');
 const llmModelInput     = $('llm-model');
-const llmModelDatalist  = $('llm-model-suggestions');
 const llmBaseUrlInput   = $('llm-base-url');
 const providerKeyHelp   = $('provider-key-help');
 const apiKeyInput       = $('api-key-input');
@@ -194,6 +212,13 @@ const apiKeySave        = $('api-key-save');
 const llmResetBtn       = $('llm-reset-btn');
 const apiKeyStatus      = $('api-key-status');
 const infoAiEngine      = $('info-ai-engine');
+const hoverTriggerMode  = $('hover-trigger-mode');
+const hoverCustomField  = $('hover-custom-key-field');
+const hoverCustomInput  = $('hover-custom-key');
+const hoverTriggerSave  = $('hover-trigger-save');
+const hoverTriggerReset = $('hover-trigger-reset');
+const hoverTriggerStatus = $('hover-trigger-status');
+const infoHoverTrigger  = $('info-hover-trigger');
 
 const exportBtn        = $('export-btn');
 const clearBtn         = $('clear-storage-btn');
@@ -321,6 +346,56 @@ function saveLlmSettingsToStorage(settingsObj) {
     });
 }
 
+function loadHoverTriggerFromStorage() {
+    return new Promise((resolve) => {
+        chrome.storage.local.get([OPT_HOVER_TRIGGER_KEY], (result) => {
+            const saved = result?.[OPT_HOVER_TRIGGER_KEY];
+            if (saved && typeof saved === 'object' && HOVER_TRIGGER_LABELS[saved.mode]) {
+                resolve({
+                    mode: saved.mode,
+                    customKey: saved.customKey || '',
+                    customCode: saved.customCode || '',
+                    customLabel: saved.customLabel || '',
+                });
+                return;
+            }
+            resolve({
+                mode: DEFAULT_HOVER_TRIGGER_MODE,
+                customKey: '',
+                customCode: '',
+                customLabel: '',
+            });
+        });
+    });
+}
+
+function saveHoverTriggerToStorage(triggerObj) {
+    return new Promise((resolve, reject) => {
+        chrome.storage.local.set({ [OPT_HOVER_TRIGGER_KEY]: triggerObj }, () => {
+            if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
+            else resolve();
+        });
+    });
+}
+
+function formatCustomKeyLabel(event) {
+    if (event.key === ' ') return 'Space';
+    if (event.key && event.key.length === 1) return event.key.toUpperCase();
+    return event.key || event.code || '';
+}
+
+function renderHoverTriggerControls(state) {
+    const mode = HOVER_TRIGGER_LABELS[state?.mode] ? state.mode : DEFAULT_HOVER_TRIGGER_MODE;
+    hoverTriggerMode.value = mode;
+    hoverCustomField.style.display = mode === 'custom' ? 'flex' : 'none';
+    hoverCustomInput.value = state?.customLabel || '';
+    if (infoHoverTrigger) {
+        infoHoverTrigger.textContent = mode === 'custom' && state?.customLabel
+            ? `${state.customLabel} + Hover`
+            : (HOVER_TRIGGER_LABELS[mode] || HOVER_TRIGGER_LABELS[DEFAULT_HOVER_TRIGGER_MODE]);
+    }
+}
+
 // =====================================================================
 // LLM Settings UI Rendering
 // =====================================================================
@@ -332,20 +407,40 @@ function updateInfoAiEngineDisplay(provider, model) {
     }
 }
 
+function syncModelControls(provider, targetModel) {
+    const meta = PROVIDER_META[provider] || PROVIDER_META.gemini;
+    const effectiveModel = (targetModel || '').trim() || DEFAULT_MODEL_BY_PROVIDER[provider] || '';
+    llmModelInput.value = effectiveModel;
+
+    if (meta.models.includes(effectiveModel)) {
+        llmModelSelect.value = effectiveModel;
+        llmModelInput.style.display = 'none';
+    } else {
+        llmModelSelect.value = CUSTOM_MODEL_OPTION;
+        llmModelInput.style.display = 'block';
+    }
+    updateInfoAiEngineDisplay(provider, effectiveModel);
+}
+
 function renderProviderFields(provider) {
     const meta = PROVIDER_META[provider] || PROVIDER_META.gemini;
 
-    // Populate model suggestions datalist
-    llmModelDatalist.replaceChildren();
+    // Đổ toàn bộ danh sách model của provider vào dropdown + tùy chọn tự nhập
+    llmModelSelect.replaceChildren();
     for (const modelName of meta.models) {
         const option = document.createElement('option');
         option.value = modelName;
-        llmModelDatalist.appendChild(option);
+        option.textContent = modelName;
+        llmModelSelect.appendChild(option);
     }
+    const customOption = document.createElement('option');
+    customOption.value = CUSTOM_MODEL_OPTION;
+    customOption.textContent = '✏️ Tự nhập tên model khác...';
+    llmModelSelect.appendChild(customOption);
 
     // Set saved or default model for this provider
     const savedModel = llmSettingsState.models_by_provider?.[provider];
-    llmModelInput.value = savedModel || DEFAULT_MODEL_BY_PROVIDER[provider] || '';
+    syncModelControls(provider, savedModel || DEFAULT_MODEL_BY_PROVIDER[provider] || '');
 
     // Set saved or default base URL for this provider
     const savedBaseUrl = llmSettingsState.base_urls_by_provider?.[provider];
@@ -357,8 +452,6 @@ function renderProviderFields(provider) {
     apiKeyInput.value = savedKey;
     apiKeyInput.placeholder = meta.keyPlaceholder;
     providerKeyHelp.innerHTML = meta.helpHtml;
-
-    updateInfoAiEngineDisplay(provider, llmModelInput.value.trim());
 }
 
 // =====================================================================
@@ -563,6 +656,22 @@ llmProviderSelect.addEventListener('change', () => {
     renderProviderFields(nextProvider);
 });
 
+llmModelSelect.addEventListener('change', () => {
+    const provider = llmProviderSelect.value;
+    if (llmModelSelect.value === CUSTOM_MODEL_OPTION) {
+        llmModelInput.style.display = 'block';
+        const meta = PROVIDER_META[provider] || PROVIDER_META.gemini;
+        if (meta.models.includes(llmModelInput.value.trim())) {
+            llmModelInput.value = '';
+        }
+        llmModelInput.focus();
+    } else {
+        llmModelInput.style.display = 'none';
+        llmModelInput.value = llmModelSelect.value;
+    }
+    updateInfoAiEngineDisplay(provider, llmModelInput.value.trim());
+});
+
 llmModelInput.addEventListener('input', () => {
     updateInfoAiEngineDisplay(llmProviderSelect.value, llmModelInput.value.trim());
 });
@@ -617,10 +726,71 @@ apiKeySave.addEventListener('click', async () => {
 llmResetBtn.addEventListener('click', async () => {
     const provider = llmProviderSelect.value;
     const meta = PROVIDER_META[provider] || PROVIDER_META.gemini;
-    llmModelInput.value = DEFAULT_MODEL_BY_PROVIDER[provider];
+    syncModelControls(provider, DEFAULT_MODEL_BY_PROVIDER[provider]);
     llmBaseUrlInput.value = meta.defaultBaseUrl;
-    updateInfoAiEngineDisplay(provider, llmModelInput.value);
     showStatus(apiKeyStatus, `Đã đặt lại Model và Base URL mặc định cho ${meta.label}. Nhấn Lưu để áp dụng.`, true);
+});
+
+// ===== Hover Trigger Key Settings =====
+hoverTriggerMode.addEventListener('change', () => {
+    hoverTriggerState.mode = hoverTriggerMode.value;
+    renderHoverTriggerControls(hoverTriggerState);
+    if (hoverTriggerState.mode === 'custom' && !hoverTriggerState.customLabel) {
+        hoverCustomInput.focus();
+    }
+});
+
+hoverCustomInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+        hoverCustomInput.blur();
+        return;
+    }
+    if (event.key === 'Tab') return;
+    event.preventDefault();
+    hoverTriggerState.customKey = event.key || '';
+    hoverTriggerState.customCode = event.code || '';
+    hoverTriggerState.customLabel = formatCustomKeyLabel(event);
+    renderHoverTriggerControls(hoverTriggerState);
+});
+
+hoverTriggerSave.addEventListener('click', async () => {
+    const mode = hoverTriggerMode.value;
+    if (mode === 'custom' && !hoverTriggerState.customCode && !hoverTriggerState.customKey) {
+        showStatus(hoverTriggerStatus, 'Vui lòng nhấn vào ô phím tự chọn rồi bấm một phím trên bàn phím.', false);
+        hoverCustomInput.focus();
+        return;
+    }
+    const toSave = {
+        mode,
+        customKey: hoverTriggerState.customKey || '',
+        customCode: hoverTriggerState.customCode || '',
+        customLabel: hoverTriggerState.customLabel || '',
+    };
+    try {
+        await saveHoverTriggerToStorage(toSave);
+        hoverTriggerState = toSave;
+        renderHoverTriggerControls(hoverTriggerState);
+        showStatus(hoverTriggerStatus, `✅ Đã lưu phím kích hoạt: ${infoHoverTrigger.textContent}`, true);
+    } catch (err) {
+        showStatus(hoverTriggerStatus, `❌ Lỗi: ${err.message}`, false);
+    }
+});
+
+hoverTriggerReset.addEventListener('click', async () => {
+    const defaultState = {
+        mode: DEFAULT_HOVER_TRIGGER_MODE,
+        customKey: '',
+        customCode: '',
+        customLabel: '',
+    };
+    try {
+        await saveHoverTriggerToStorage(defaultState);
+        hoverTriggerState = defaultState;
+        renderHoverTriggerControls(hoverTriggerState);
+        showStatus(hoverTriggerStatus, `Đã đặt lại phím mặc định (${HOVER_TRIGGER_LABELS[DEFAULT_HOVER_TRIGGER_MODE]}).`, true);
+    } catch (err) {
+        showStatus(hoverTriggerStatus, `❌ Lỗi: ${err.message}`, false);
+    }
 });
 
 exportBtn.addEventListener('click', () => {
@@ -655,7 +825,7 @@ async function init() {
     llmProviderSelect.value = llmSettingsState.provider;
     renderProviderFields(llmSettingsState.provider);
     if (llmSettingsState.model) {
-        llmModelInput.value = llmSettingsState.model;
+        syncModelControls(llmSettingsState.provider, llmSettingsState.model);
     }
     if (llmSettingsState.base_url !== undefined) {
         llmBaseUrlInput.value = llmSettingsState.base_url;
@@ -664,6 +834,9 @@ async function init() {
         apiKeyInput.value = llmSettingsState.api_key;
     }
     updateInfoAiEngineDisplay(llmSettingsState.provider, llmModelInput.value.trim());
+
+    hoverTriggerState = await loadHoverTriggerFromStorage();
+    renderHoverTriggerControls(hoverTriggerState);
 
     await loadSessions();
 }

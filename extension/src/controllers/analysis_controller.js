@@ -51,6 +51,7 @@ function analyzeHoveredLink(target, mouseEvent) {
             extractTargetLinkContent(currentLinkData)
                 .then((content) => {
                     if (analysisId !== analysisSequence) return;
+                    if (content?.url) currentLinkData.href = content.url;
                     showContentResult(content);
                     persistAnalysisSession(content, securityResult);
                     indexDocumentForRag(content); // FR4.1: auto-index for RAG Q&A
@@ -73,17 +74,19 @@ function persistAnalysisSession(content, securityResult = null, linkData = curre
 }
 
 function enrichShopeeResultIfNeeded(content, securityResult, analysisId) {
-    const isShopeeSpa = content?.metadata?.extraction_note === 'SPA_PARTIAL'
-        && /shopee\.(vn|com|co\.id|com\.my|com\.sg|ph|com\.br)/.test(currentLinkData.href);
-    if (!isShopeeSpa) return;
+    const targetUrl = content?.url || currentLinkData.href || '';
+    const note = content?.metadata?.extraction_note;
+    const isShopeeNeedEnrich = ['SPA_PARTIAL', 'JINA_PARTIAL', 'PRICE_NOT_AVAILABLE'].includes(note)
+        && /shopee\.(vn|com|co\.id|com\.my|com\.sg|ph|com\.br)/.test(targetUrl);
+    if (!isShopeeNeedEnrich || !parseShopeeIds(targetUrl)) return;
 
     showShopEnrichmentLoading();
     const timeoutId = setTimeout(() => {
         if (analysisId === analysisSequence) showContentResult(content);
     }, SHOP_API_TIMEOUT_MS);
 
-    fetchShopeeProduct(currentLinkData.href)
-        .then((shopData) => {
+    fetchShopeeProduct(targetUrl)
+        .then(async (shopData) => {
             clearTimeout(timeoutId);
             if (analysisId !== analysisSequence) return;
             if (!shopData || !shopData.name) {
@@ -93,16 +96,24 @@ function enrichShopeeResultIfNeeded(content, securityResult, analysisId) {
             const enriched = Object.assign({}, content, {
                 title: shopData.name,
                 metadata: Object.assign({}, content.metadata, {
-                    price_display: shopData.price_display,
-                    rating_display: shopData.rating_display,
-                    brand: shopData.brand,
-                    image_url: shopData.image_url,
+                    price_display: shopData.price_display || content.metadata?.price_display,
+                    rating_display: shopData.rating_display || content.metadata?.rating_display,
+                    brand: shopData.brand || content.metadata?.brand,
+                    image_url: shopData.image_url || content.metadata?.image_url,
                     extraction_note: 'SHOPEE_API',
                 }),
                 text: shopData.description || content.text || '',
             });
+            if (!enriched.summary) {
+                const productRes = await summarizeShopeeProduct(targetUrl, shopData);
+                if (analysisId !== analysisSequence) return;
+                if (productRes?.summary) {
+                    enriched.summary = productRes.summary;
+                }
+            }
             showContentResult(enriched);
             persistAnalysisSession(enriched, securityResult);
+            indexDocumentForRag(enriched, true);
         })
         .catch(() => {
             clearTimeout(timeoutId);
@@ -111,19 +122,31 @@ function enrichShopeeResultIfNeeded(content, securityResult, analysisId) {
 }
 
 function analyzeCurrentPage() {
+    const safePageUrl = sanitizeExtractUrl(window.location.href || '');
+    currentLinkData = {
+        href: safePageUrl,
+        text: document.title || '',
+        domain: window.location.hostname.replace(/^www\./, ''),
+    };
     showCurrentPageLoading();
 
     const analysisId = ++analysisSequence;
     extractCurrentPageContent()
         .then((result) => {
             if (analysisId === analysisSequence) {
+                currentLinkData = {
+                    href: result.url || safePageUrl,
+                    text: result.title || document.title,
+                    domain: window.location.hostname.replace(/^www\./, ''),
+                };
                 showCurrentPageResult(result);
                 persistAnalysisSession(
                     result,
                     null,
-                    { href: result.url || window.location.href, text: document.title },
+                    { href: result.url || safePageUrl, text: document.title },
                 );
                 indexDocumentForRag(result); // FR4.1: auto-index for RAG Q&A
+                enrichShopeeResultIfNeeded(result, null, analysisId);
             }
         })
         .catch((error) => {

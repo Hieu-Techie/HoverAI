@@ -106,6 +106,7 @@ def parse_title_and_bullets(
     title: Optional[str] = None
     warning: Optional[str] = None
     bullet_lines: List[str] = []
+    other_lines: List[str] = []
     marker_upper = title_marker.upper()
 
     for line in text.splitlines():
@@ -131,14 +132,19 @@ def parse_title_and_bullets(
                     break
             continue
 
-        # Thu thập bullet
-        if stripped.startswith("-"):
-            bullet_lines.append(stripped)
+        # Thu thập bullet (-, *, •), chuẩn hóa về "- "
+        if stripped.startswith(("-", "•")) or (stripped.startswith("*") and not stripped.startswith("**")):
+            bullet_body = stripped[1:].lstrip()
+            if bullet_body:
+                bullet_lines.append(f"- {bullet_body}")
+            continue
+
+        other_lines.append(stripped)
 
     bullets = "\n".join(bullet_lines) if bullet_lines else None
 
-    # Fallback: nếu không có bullets và không muốn trả None
-    if bullets is None and fallback_to_raw and title:
-        bullets = None
+    # Fallback: nếu không có bullets chuẩn, giữ lại các dòng nội dung thay vì bỏ trống
+    if bullets is None and fallback_to_raw and other_lines:
+        bullets = "\n".join(other_lines)
 
     return {"title": title, "bullets": bullets, "warning": warning}
