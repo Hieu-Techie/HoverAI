@@ -1,0 +1,113 @@
+{
+  "_meta": {
+    "description": "Hand-labelled (href, anchor text) pairs for the FR2.2 anti-phishing detector. label=1 means the link is deceptive.",
+    "categories_in_scope": ["benign_exact", "benign_subdomain", "benign_alias", "benign_text", "benign_multipart", "hard_neg_tech_name", "hard_neg_regional_tld", "phish_typosquat", "phish_affix", "phish_subdomain_spoof", "phish_tld_swap", "phish_scheme_anchor", "phish_ip_href", "phish_vn_suffix"],
+    "categories_out_of_scope_by_design": ["phish_no_domain_anchor"],
+    "note": "phish_no_domain_anchor is expected to be missed: the detector only compares domains and delegates malicious-URL detection to Safe Browsing (FR2.1)."
+  },
+  "rows": [
+    {"category": "benign_exact", "label": 0, "href": "https://www.youtube.com/watch?v=abc", "anchor": "youtube.com"},
+    {"category": "benign_exact", "label": 0, "href": "https://vnexpress.net/tin-tuc", "anchor": "vnexpress.net"},
+    {"category": "benign_exact", "label": 0, "href": "https://github.com/torvalds/linux", "anchor": "github.com"},
+    {"category": "benign_exact", "label": 0, "href": "https://www.wikipedia.org/", "anchor": "wikipedia.org"},
+    {"category": "benign_exact", "label": 0, "href": "https://tuoitre.vn/", "anchor": "tuoitre.vn"},
+    {"category": "benign_exact", "label": 0, "href": "https://www.amazon.com/dp/B08", "anchor": "amazon.com"},
+    {"category": "benign_exact", "label": 0, "href": "https://shopee.vn/product", "anchor": "shopee.vn"},
+    {"category": "benign_exact", "label": 0, "href": "https://stackoverflow.com/questions/1", "anchor": "stackoverflow.com"},
+
+    {"category": "benign_subdomain", "label": 0, "href": "https://docs.python.org/3/", "anchor": "python.org"},
+    {"category": "benign_subdomain", "label": 0, "href": "https://m.facebook.com/home", "anchor": "facebook.com"},
+    {"category": "benign_subdomain", "label": 0, "href": "https://accounts.google.com/signin", "anchor": "google.com"},
+    {"category": "benign_subdomain", "label": 0, "href": "https://news.ycombinator.com/", "anchor": "ycombinator.com"},
+    {"category": "benign_subdomain", "label": 0, "href": "https://blog.cloudflare.com/post", "anchor": "cloudflare.com"},
+    {"category": "benign_subdomain", "label": 0, "href": "https://sub.vnexpress.net/a", "anchor": "www.vnexpress.net"},
+
+    {"category": "benign_alias", "label": 0, "href": "https://youtu.be/abc", "anchor": "youtube.com"},
+    {"category": "benign_alias", "label": 0, "href": "https://fb.com/page", "anchor": "facebook.com"},
+    {"category": "benign_alias", "label": 0, "href": "https://t.co/xyz", "anchor": "twitter.com"},
+    {"category": "benign_alias", "label": 0, "href": "https://x.com/user", "anchor": "twitter.com"},
+    {"category": "benign_alias", "label": 0, "href": "https://instagr.am/p/1", "anchor": "instagram.com"},
+    {"category": "benign_alias", "label": 0, "href": "https://amzn.to/3abc", "anchor": "amazon.com"},
+    {"category": "benign_alias", "label": 0, "href": "https://www.amazon.co.uk/dp/1", "anchor": "amazon.com"},
+
+    {"category": "benign_text", "label": 0, "href": "https://vnexpress.net/a", "anchor": "Đọc tiếp"},
+    {"category": "benign_text", "label": 0, "href": "https://github.com/x/y", "anchor": "View repository"},
+    {"category": "benign_text", "label": 0, "href": "https://shopee.vn/p/1", "anchor": "Mua ngay"},
+    {"category": "benign_text", "label": 0, "href": "https://example.org/a", "anchor": "Click here for details"},
+    {"category": "benign_text", "label": 0, "href": "https://tuoitre.vn/b", "anchor": "Xem thêm >>"},
+    {"category": "benign_text", "label": 0, "href": "https://accounts.google.com/", "anchor": "Sign in"},
+    {"category": "benign_text", "label": 0, "href": "https://example.org/notes", "anchor": "Download v2.0 release notes"},
+    {"category": "benign_text", "label": 0, "href": "https://shopee.vn/register", "anchor": "Đăng ký"},
+    {"category": "benign_text", "label": 0, "href": "https://news.site/a", "anchor": "Read more"},
+    {"category": "benign_text", "label": 0, "href": "https://company.vn/contact", "anchor": "Liên hệ"},
+
+    {"category": "benign_multipart", "label": 0, "href": "https://news.bbc.co.uk/a", "anchor": "bbc.co.uk"},
+    {"category": "benign_multipart", "label": 0, "href": "https://store.sony.co.jp/x", "anchor": "sony.co.jp"},
+    {"category": "benign_multipart", "label": 0, "href": "https://www.example.com.au/x", "anchor": "example.com.au"},
+    {"category": "benign_multipart", "label": 0, "href": "https://www.uol.com.br/x", "anchor": "uol.com.br"},
+
+    {"category": "hard_neg_tech_name", "label": 0, "href": "https://nodejs.org/", "anchor": "Node.js"},
+    {"category": "hard_neg_tech_name", "label": 0, "href": "https://vuejs.org/", "anchor": "Vue.js"},
+    {"category": "hard_neg_tech_name", "label": 0, "href": "https://dotnet.microsoft.com/apps/aspnet", "anchor": "ASP.NET"},
+    {"category": "hard_neg_tech_name", "label": 0, "href": "https://nextjs.org/", "anchor": "Next.js"},
+    {"category": "hard_neg_tech_name", "label": 0, "href": "https://www.chartjs.org/", "anchor": "Chart.js"},
+    {"category": "hard_neg_tech_name", "label": 0, "href": "https://d3js.org/", "anchor": "D3.js"},
+
+    {"category": "hard_neg_regional_tld", "label": 0, "href": "https://www.google.com.vn/search", "anchor": "google.com"},
+    {"category": "hard_neg_regional_tld", "label": 0, "href": "https://www.amazon.co.jp/dp/1", "anchor": "amazon.com"},
+    {"category": "hard_neg_regional_tld", "label": 0, "href": "https://www.google.co.uk/", "anchor": "google.com"},
+    {"category": "hard_neg_regional_tld", "label": 0, "href": "https://www.ebay.com.au/itm/1", "anchor": "ebay.com"},
+    {"category": "hard_neg_regional_tld", "label": 0, "href": "https://www.samsung.com.vn/", "anchor": "samsung.com"},
+
+    {"category": "phish_typosquat", "label": 1, "href": "https://paypa1-login.com/signin", "anchor": "paypal.com"},
+    {"category": "phish_typosquat", "label": 1, "href": "https://faceb00k-secure.net/login", "anchor": "facebook.com"},
+    {"category": "phish_typosquat", "label": 1, "href": "https://arnazon-deals.com/", "anchor": "amazon.com"},
+    {"category": "phish_typosquat", "label": 1, "href": "https://g00gle-verify.com/", "anchor": "google.com"},
+    {"category": "phish_typosquat", "label": 1, "href": "https://vietcornbank.com/login", "anchor": "vietcombank.com"},
+    {"category": "phish_typosquat", "label": 1, "href": "https://micros0ft-support.com/", "anchor": "microsoft.com"},
+    {"category": "phish_typosquat", "label": 1, "href": "https://app1e-id.com/", "anchor": "apple.com"},
+    {"category": "phish_typosquat", "label": 1, "href": "https://netflix-billing.co/", "anchor": "netflix.com"},
+    {"category": "phish_typosquat", "label": 1, "href": "https://linkedin-verify.net/", "anchor": "linkedin.com"},
+    {"category": "phish_typosquat", "label": 1, "href": "https://zalo-xacthuc.com/", "anchor": "zalo.me"},
+
+    {"category": "phish_affix", "label": 1, "href": "https://evil-youtube.com/watch", "anchor": "youtube.com"},
+    {"category": "phish_affix", "label": 1, "href": "https://youtube-free-gift.com/", "anchor": "youtube.com"},
+    {"category": "phish_affix", "label": 1, "href": "https://secure-paypal.com/", "anchor": "paypal.com"},
+    {"category": "phish_affix", "label": 1, "href": "https://shopee-vouchers.xyz/", "anchor": "shopee.vn"},
+    {"category": "phish_affix", "label": 1, "href": "https://tiki-khuyenmai.top/", "anchor": "tiki.vn"},
+    {"category": "phish_affix", "label": 1, "href": "https://my-vnexpress.org/", "anchor": "vnexpress.net"},
+
+    {"category": "phish_subdomain_spoof", "label": 1, "href": "https://youtube.com.attacker.xyz/login", "anchor": "youtube.com"},
+    {"category": "phish_subdomain_spoof", "label": 1, "href": "https://paypal.com.secure-login.org/", "anchor": "paypal.com"},
+    {"category": "phish_subdomain_spoof", "label": 1, "href": "https://facebook.com.verify-account.top/", "anchor": "facebook.com"},
+    {"category": "phish_subdomain_spoof", "label": 1, "href": "https://google.com.redirect.ru/", "anchor": "google.com"},
+    {"category": "phish_subdomain_spoof", "label": 1, "href": "https://shopee.vn.khuyenmai.xyz/", "anchor": "shopee.vn"},
+    {"category": "phish_subdomain_spoof", "label": 1, "href": "https://vietcombank.com.vn.ibanking-verify.top/", "anchor": "vietcombank.com.vn"},
+
+    {"category": "phish_tld_swap", "label": 1, "href": "https://paypal.co/", "anchor": "paypal.com"},
+    {"category": "phish_tld_swap", "label": 1, "href": "https://facebook.net/login", "anchor": "facebook.com"},
+    {"category": "phish_tld_swap", "label": 1, "href": "https://vnexpress.com/", "anchor": "vnexpress.net"},
+    {"category": "phish_tld_swap", "label": 1, "href": "https://tuoitre.com/", "anchor": "tuoitre.vn"},
+
+    {"category": "phish_scheme_anchor", "label": 1, "href": "https://fb-login.net/", "anchor": "https://facebook.com/login"},
+    {"category": "phish_scheme_anchor", "label": 1, "href": "https://paypal-secure.org/x", "anchor": "https://www.paypal.com/signin"},
+    {"category": "phish_scheme_anchor", "label": 1, "href": "https://vietcombank-ibanking.xyz/", "anchor": "http://www.vietcombank.com.vn"},
+    {"category": "phish_scheme_anchor", "label": 1, "href": "https://google-accounts.info/", "anchor": "https://accounts.google.com"},
+
+    {"category": "phish_ip_href", "label": 1, "href": "http://192.168.1.5/login", "anchor": "google.com"},
+    {"category": "phish_ip_href", "label": 1, "href": "http://45.77.12.9/signin", "anchor": "paypal.com"},
+    {"category": "phish_ip_href", "label": 1, "href": "http://203.0.113.7/ibanking", "anchor": "vietcombank.com.vn"},
+
+    {"category": "phish_vn_suffix", "label": 1, "href": "https://vietcombank-secure.com.vn/", "anchor": "vietcombank.com.vn"},
+    {"category": "phish_vn_suffix", "label": 1, "href": "https://tpbank-verify.com.vn/", "anchor": "tpbank.com.vn"},
+    {"category": "phish_vn_suffix", "label": 1, "href": "https://evil.com.vn/login", "anchor": "mbbank.com.vn"},
+    {"category": "phish_vn_suffix", "label": 1, "href": "https://shopee-sale.com.vn/", "anchor": "shopee.com.vn"},
+
+    {"category": "phish_no_domain_anchor", "label": 1, "href": "https://secure-login.xyz/verify", "anchor": "Xác minh tài khoản ngay"},
+    {"category": "phish_no_domain_anchor", "label": 1, "href": "https://paypa1-login.com/", "anchor": "Verify your account"},
+    {"category": "phish_no_domain_anchor", "label": 1, "href": "https://free-gift.top/", "anchor": "Nhận quà miễn phí"},
+    {"category": "phish_no_domain_anchor", "label": 1, "href": "https://bank-otp.net/", "anchor": "Cập nhật thông tin"},
+    {"category": "phish_no_domain_anchor", "label": 1, "href": "https://evil.org/x", "anchor": "Click here to continue"},
+    {"category": "phish_no_domain_anchor", "label": 1, "href": "http://phish.example/", "anchor": "Visit paypal.com now"}
+  ]
+}

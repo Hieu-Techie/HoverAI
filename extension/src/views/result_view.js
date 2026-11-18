@@ -67,7 +67,8 @@ function showContentError(error, securityResult = null) {
     const siteName = getSiteName(currentLinkData?.href || '', null);
 
     if (reason === 'REQUEST_TIMEOUT') {
-        contentStatus.textContent = `${siteName} phản hồi quá chậm (>35s).\nBạn có thể mở trang rồi nhấn icon HoverAI để phân tích trực tiếp.`;
+        const timeoutSeconds = Math.round(CONTENT_API_TIMEOUT_MS / 1000);
+        contentStatus.textContent = `${siteName} phản hồi quá chậm (>${timeoutSeconds}s).\nBạn có thể mở trang rồi nhấn icon HoverAI để phân tích trực tiếp.`;
         return;
     }
     const messages = {
@@ -76,7 +77,7 @@ function showContentError(error, securityResult = null) {
         SOURCE_CONTENT_EMPTY: `${siteName} yêu cầu đăng nhập hoặc cần JavaScript để tải nội dung.\nHãy mở trang, đăng nhập (nếu cần), rồi nhấn icon HoverAI.`,
         CONTENT_NOT_FOUND: `Không tìm thấy nội dung phù hợp trên ${siteName}.`,
         CONTENT_TYPE_VIDEO_UNSUPPORTED: `Đây là link video trên ${siteName}. Tính năng xử lý video sẽ ra mắt ở phiên bản tiếp theo.`,
-        SOURCE_TIMEOUT: `${siteName} phản hồi quá chậm (>10s). Thử lại hoặc mở trang trực tiếp.`,
+        SOURCE_TIMEOUT: `${siteName} phản hồi quá chậm. Thử lại hoặc mở trang trực tiếp.`,
         SOURCE_UNAVAILABLE: `Không thể kết nối tới ${siteName}. Kiểm tra kết nối mạng hoặc thử lại sau.`,
         CONTENT_TIMEOUT: `Xử lý nội dung từ ${siteName} mất quá nhiều thời gian. Thử lại sau.`,
     };

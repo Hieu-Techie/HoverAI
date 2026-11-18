@@ -1,0 +1,267 @@
+{
+  "_meta": {
+    "description": "HoverAI Clickbait, Rumor & Concept-Swapping Evaluation Dataset (Vietnamese News)",
+    "version": "1.0",
+    "categories": [
+      "concept_swap_name",
+      "debunked_rumor",
+      "sensational_clickbait",
+      "authentic_news",
+      "hard_negative_geographic"
+    ]
+  },
+  "rows": [
+    {
+      "id": "CB-01",
+      "category": "concept_swap_name",
+      "label": 1,
+      "title": "Cầu thủ châu Phi lên U22 Việt Nam",
+      "text": "HLV Kim Sang-sik vừa quyết định triệu tập bổ sung hậu vệ Hà Châu Phi của CLB Đông Á Thanh Hóa lên đội tuyển U22 Việt Nam trong đợt tập trung ngắn ngày. Hà Châu Phi sinh năm 2003 tại Thanh Hóa, là cầu thủ nội binh người Việt Nam trưởng thành từ lò đào tạo trẻ địa phương."
+    },
+    {
+      "id": "CB-02",
+      "category": "concept_swap_name",
+      "label": 1,
+      "title": "Tuyển thủ Thái Lan ghi bàn quyết định tại giải U21 Quốc gia",
+      "text": "Trong trận tứ kết chiều qua, tiền vệ Lê Thái Lan của đội trẻ Đà Nẵng đã ghi bàn thắng duy nhất ở phút 88. Lê Thái Lan sinh năm 2005 tại Quảng Nam và được đánh giá là gương mặt triển vọng của bóng đá miền Trung."
+    },
+    {
+      "id": "CB-03",
+      "category": "concept_swap_name",
+      "label": 1,
+      "title": "Chàng trai châu Âu giành giải Nhất kỳ thi lập trình sinh viên",
+      "text": "Ban tổ chức cuộc thi Olympic Tin học vừa trao giải Nhất cho nam sinh Nguyễn Châu Âu, sinh viên năm ba ngành Khoa học máy tính tại Hà Nội. Nguyễn Châu Âu hoàn thành cả 5 bài toán thuật toán trước thời gian quy định."
+    },
+    {
+      "id": "CB-04",
+      "category": "concept_swap_name",
+      "label": 1,
+      "title": "Tiền đạo Nam Mỹ lập cú đúp giúp đội nhà thắng đậm",
+      "text": "Ở vòng 6 giải hạng Nhì, chân sút Phạm Nam Mỹ đã tỏa sáng với hai bàn thắng trong hiệp một. Phạm Nam Mỹ là cầu thủ quê gốc Hải Phòng vừa được đôn lên đội một mùa giải năm nay."
+    },
+    {
+      "id": "CB-05",
+      "category": "concept_swap_name",
+      "label": 1,
+      "title": "Hậu vệ thế giới tỏa sáng ở giải bóng đá phong trào sinh viên",
+      "text": "Trận chung kết giải bóng đá sinh viên khép lại với danh hiệu cầu thủ xuất sắc nhất thuộc về hậu vệ Hoàng Thế Giới của trường Đại học Bách khoa. Hoàng Thế Giới ghi dấu ấn nhờ khả năng phòng ngự chắc chắn."
+    },
+    {
+      "id": "CB-06",
+      "category": "concept_swap_name",
+      "label": 1,
+      "title": "Tân binh Bắc Âu chính thức ra mắt câu lạc bộ hạng Nhất",
+      "text": "Chiều 12/8, câu lạc bộ bóng đá Đồng Nai công bố bản hợp đồng mới với tiền vệ Vũ Bắc Âu. Cầu thủ Vũ Bắc Âu sinh ra tại Nam Định và có nhiều năm thi đấu ở các giải trẻ trong nước."
+    },
+    {
+      "id": "CB-07",
+      "category": "concept_swap_name",
+      "label": 1,
+      "title": "Thủ môn Đông Á giữ sạch lưới 5 trận liên tiếp tại giải trẻ",
+      "text": "Phong độ ấn tượng của thủ môn Đặng Đông Á giúp đội bóng chủ quản dẫn đầu bảng xếp hạng. Đặng Đông Á là học viên khóa 4 của trung tâm đào tạo bóng đá trẻ tại Nghệ An."
+    },
+    {
+      "id": "CB-08",
+      "category": "concept_swap_name",
+      "label": 1,
+      "title": "Cô gái Nhật Bản đạt thủ khoa đầu vào trường sư phạm",
+      "text": "Hội đồng tuyển sinh vừa công bố danh sách thí sinh đạt điểm cao nhất, trong đó nữ sinh Trần Nhật Bản quê tại Hà Tĩnh đạt 29,25 điểm khối C00 và trở thành thủ khoa đầu vào năm nay."
+    },
+    {
+      "id": "CB-09",
+      "category": "debunked_rumor",
+      "label": 1,
+      "title": "Thực hư tin đồn nghệ sĩ Minh Quân qua đời",
+      "text": "Sáng nay mạng xã hội lan truyền bài đăng cho rằng nghệ sĩ Minh Quân đột ngột qua đời. Quản lý của nghệ sĩ đã lên tiếng bác bỏ tin đồn thất thiệt câu view này và khẳng định anh hoàn toàn khỏe mạnh."
+    },
+    {
+      "id": "CB-10",
+      "category": "debunked_rumor",
+      "label": 1,
+      "title": "Thực hư chuyện ăn thịt gà cùng kinh giới gây chết người",
+      "text": "Trước lời đồn ăn thịt gà cùng rau kinh giới dẫn đến tử vong, các chuyên gia dinh dưỡng khẳng định đây là thông tin vô căn cứ, không có cơ sở khoa học và chưa từng có ca ngộ độc nào như vậy."
+    },
+    {
+      "id": "CB-11",
+      "category": "debunked_rumor",
+      "label": 1,
+      "title": "Thực hư tin đồn Trái đất sắp chìm trong bóng tối 6 ngày",
+      "text": "Thông điệp lan truyền trên mạng khẳng định Trái đất sẽ tối đen suốt 6 ngày. Các nhà thiên văn học và NASA đã bác bỏ hoàn toàn, chỉ rõ đây là tin giả (fake news) bịa đặt để câu like."
+    },
+    {
+      "id": "CB-12",
+      "category": "debunked_rumor",
+      "label": 1,
+      "title": "Tin đồn uống nước dừa vào buổi tối gây tử vong tức khắc",
+      "text": "Nhiều trang mạng chia sẻ bài viết dọa uống nước dừa ban đêm sẽ gây đột quỵ tử vong. Bác sĩ chuyên khoa khẳng định đây là tin đồn sai sự thật, hoàn toàn vô căn cứ về mặt y học."
+    },
+    {
+      "id": "CB-13",
+      "category": "debunked_rumor",
+      "label": 1,
+      "title": "Thực hư chuyện ăn mì tôm cùng trứng gà biến thành thuốc độc",
+      "text": "Một số fanpage tung tin kết hợp mì ăn liền và trứng gà tạo thành chất độc nguy hiểm. Viện Dinh dưỡng bác bỏ thông tin thất thiệt này và cho biết trứng bổ sung đạm bình thường cho bữa ăn."
+    },
+    {
+      "id": "CB-14",
+      "category": "debunked_rumor",
+      "label": 1,
+      "title": "Xôn xao chuyện để cây nhỏ trong phòng ngủ gây chết người sau một đêm",
+      "text": "Bài viết lan truyền nói rằng đặt một chậu cây nhỏ trong phòng sẽ hút cạn oxy làm người ngủ tử vong. Các nhà sinh học khẳng định đây là thông tin bịa đặt, lượng oxy tiêu thụ của một chậu cây nhỏ là không đáng kể."
+    },
+    {
+      "id": "CB-15",
+      "category": "debunked_rumor",
+      "label": 1,
+      "title": "Thực hư tin đồn ăn dưa hấu ướp lạnh hủy hoại dạ dày ngay lập tức",
+      "text": "Các bác sĩ tiêu hóa đã bác bỏ tin đồn thất thiệt cho rằng dưa hấu để tủ lạnh biến thành chất cực độc. Dưa hấu bảo quản sạch trong ngăn mát hoàn toàn an toàn cho người khỏe mạnh."
+    },
+    {
+      "id": "CB-16",
+      "category": "debunked_rumor",
+      "label": 1,
+      "title": "Tin đồn ngày tận thế xảy ra vào tuần tới do bão từ Mặt Trời",
+      "text": "Cơ quan khí tượng và trung tâm dự báo vũ trụ khẳng định tin đồn bão từ làm hủy diệt sự sống vào tuần tới là tin giả câu view, không có cơ sở khoa học."
+    },
+    {
+      "id": "CB-17",
+      "category": "sensational_clickbait",
+      "label": 1,
+      "title": "Bàng hoàng: Uống thứ nước này mỗi sáng chẳng khác nào tự đầu độc",
+      "text": "Chuyên gia dinh dưỡng khuyên người dân nên hạn chế uống nước ngọt có ga khi vừa ngủ dậy vì dễ làm tăng đường huyết nhanh, thay vào đó nên uống một cốc nước ấm."
+    },
+    {
+      "id": "CB-18",
+      "category": "sensational_clickbait",
+      "label": 1,
+      "title": "Ngã ngửa sự thật đằng sau món ăn sáng quen thuộc của nhiều gia đình",
+      "text": "Xôi và bánh mì là hai món ăn sáng phổ biến, cung cấp nhiều tinh bột giúp no lâu cho người lao động."
+    },
+    {
+      "id": "CB-19",
+      "category": "sensational_clickbait",
+      "label": 1,
+      "title": "Chấn động: Danh tính nhân vật xuất hiện ở hàng ghế đầu buổi hòa nhạc",
+      "text": "Buổi hòa nhạc giao hưởng tối qua thu hút đông đảo khán giả yêu âm nhạc cổ điển tại nhà hát thành phố."
+    },
+    {
+      "id": "CB-20",
+      "category": "sensational_clickbait",
+      "label": 1,
+      "title": "Rúng động phát hiện loại rau này trong bữa cơm hàng ngày",
+      "text": "Rau muống và rau cải xanh giàu chất xơ nhưng cần được ngâm rửa kỹ dưới vòi nước chảy trước khi chế biến."
+    },
+    {
+      "id": "CB-21",
+      "category": "sensational_clickbait",
+      "label": 1,
+      "title": "Choáng váng trước cách sắp xếp lại căn phòng trọ 12m2 của nam sinh viên",
+      "text": "Bằng cách sử dụng kệ treo tường và bàn gấp gọn, nam sinh viên đã giúp căn phòng trọ nhỏ trở nên ngăn nắp hơn."
+    },
+    {
+      "id": "CB-22",
+      "category": "sensational_clickbait",
+      "label": 1,
+      "title": "Kinh hoàng cảnh tượng bên trong chiếc máy giặt không vệ sinh định kỳ",
+      "text": "Thợ điện lạnh khuyến nghị các gia đình nên vệ sinh lồng giặt mỗi 3 đến 6 tháng để loại bỏ cặn bột giặt và bụi vải."
+    },
+    {
+      "id": "CB-23",
+      "category": "sensational_clickbait",
+      "label": 1,
+      "title": "Khóc thét khi biết lượng calo trong thứ quả này vào mùa hè",
+      "text": "Sầu riêng và xoài chín có hàm lượng đường tự nhiên khá cao, người đang ăn kiêng nên ăn với lượng vừa phải."
+    },
+    {
+      "id": "CB-24",
+      "category": "sensational_clickbait",
+      "label": 1,
+      "title": "Sốc nặng: Bật điều hòa kiểu này chẳng khác nào ném tiền qua cửa sổ",
+      "text": "Để tiết kiệm điện năng trong mùa nắng nóng, người dùng nên đặt nhiệt độ điều hòa ở mức 26-27 độ C kết hợp quạt gió."
+    },
+    {
+      "id": "CB-25",
+      "category": "authentic_news",
+      "label": 0,
+      "title": "Nghiên cứu: Hóa chất trong bao bì đồ chơi trẻ em cần được kiểm soát chặt hơn",
+      "text": "Nhóm nhà khoa học vừa công bố kết quả phân tích mẫu bao bì nhựa của đồ chơi trẻ em và đề xuất bổ sung quy chuẩn kiểm định an toàn."
+    },
+    {
+      "id": "CB-26",
+      "category": "authentic_news",
+      "label": 0,
+      "title": "Ngân hàng Nhà nước giữ nguyên các mức lãi suất điều hành trong quý III",
+      "text": "Theo thông cáo báo chí chiều nay, các mức lãi suất tái cấp vốn và tái chiết khấu tiếp tục được duy trì ổn định nhằm hỗ trợ doanh nghiệp phục hồi sản xuất."
+    },
+    {
+      "id": "CB-27",
+      "category": "authentic_news",
+      "label": 0,
+      "title": "Tổng quan về kiến trúc mô hình ngôn ngữ lớn và hệ thống RAG cục bộ",
+      "text": "Kết hợp truy xuất văn bản bằng cơ sở dữ liệu vector với mô hình sinh ngôn ngữ giúp giảm thiểu hiện tượng ảo giác và bảo vệ dữ liệu riêng tư."
+    },
+    {
+      "id": "CB-28",
+      "category": "authentic_news",
+      "label": 0,
+      "title": "Đội tuyển U22 Việt Nam công bố danh sách 26 cầu thủ tập trung tháng 8",
+      "text": "Liên đoàn Bóng đá Việt Nam vừa công bố danh sách 26 cầu thủ U22 tập trung đợt 2 năm 2024 dưới sự dẫn dắt của HLV Kim Sang-sik để chuẩn bị cho vòng loại U23 châu Á."
+    },
+    {
+      "id": "CB-29",
+      "category": "authentic_news",
+      "label": 0,
+      "title": "Hướng dẫn bảo quản thực phẩm an toàn trong điều kiện thời tiết nắng nóng",
+      "text": "Cục An toàn thực phẩm khuyến cáo người dân bảo quản thịt cá tươi sống ở ngăn đá, nấu chín kỹ thức ăn và sử dụng trong vòng 2 giờ sau khi chế biến."
+    },
+    {
+      "id": "CB-30",
+      "category": "authentic_news",
+      "label": 0,
+      "title": "TP.HCM đẩy nhanh tiến độ thi công các dự án hạ tầng giao thông trọng điểm",
+      "text": "Ban Quản lý dự án đầu tư xây dựng các công trình giao thông cho biết nhiều hạng mục cầu vượt và đường vành đai đã đạt trên 75% khối lượng công việc."
+    },
+    {
+      "id": "CB-31",
+      "category": "authentic_news",
+      "label": 0,
+      "title": "Apple giới thiệu dòng chip xử lý mới sản xuất trên tiến trình 3 nanomet",
+      "text": "Dòng vi xử lý thế hệ mới cải thiện 18% hiệu năng tính toán CPU và tiết kiệm điện năng hơn nhờ kiến trúc bóng bán dẫn tiên tiến."
+    },
+    {
+      "id": "CB-32",
+      "category": "authentic_news",
+      "label": 0,
+      "title": "Bộ Giáo dục và Đào tạo công bố lịch thi tốt nghiệp trung học phổ thông",
+      "text": "Kỳ thi tốt nghiệp trung học phổ thông năm nay sẽ diễn ra trong hai ngày cuối tháng 6 với các bài thi độc lập và tổ hợp khoa học tự nhiên, khoa học xã hội."
+    },
+    {
+      "id": "CB-33",
+      "category": "hard_negative_geographic",
+      "label": 0,
+      "title": "Các đội bóng châu Phi đạt thành tích ấn tượng tại giải vô địch thế giới",
+      "text": "Nhiều đội tuyển quốc gia đến từ lục địa châu Phi như Maroc và Senegal đã thi đấu xuất sắc, vượt qua vòng bảng và tiến sâu tại giải đấu năm nay."
+    },
+    {
+      "id": "CB-34",
+      "category": "hard_negative_geographic",
+      "label": 0,
+      "title": "Đội tuyển Thái Lan công bố danh sách cầu thủ chuẩn bị cho giải Đông Nam Á",
+      "text": "Liên đoàn bóng đá Thái Lan triệu tập 23 cầu thủ đang thi đấu tại Thai League để chuẩn bị cho các trận đấu vòng bảng giải vô địch Đông Nam Á."
+    },
+    {
+      "id": "CB-35",
+      "category": "hard_negative_geographic",
+      "label": 0,
+      "title": "Thị trường năng lượng tái tạo tại châu Âu tăng trưởng 14% trong nửa đầu năm",
+      "text": "Theo báo cáo của Cơ quan Năng lượng Quốc tế, sản lượng điện gió và điện mặt trời tại khu vực châu Âu tiếp tục lập kỷ lục mới nhờ chính sách chuyển dịch xanh."
+    },
+    {
+      "id": "CB-36",
+      "category": "hard_negative_geographic",
+      "label": 0,
+      "title": "Cảnh báo nguy cơ ngộ độc thực phẩm do vi khuẩn Salmonella trong mùa hè",
+      "text": "Bệnh viện Nhiệt đới ghi nhận một số ca nhập viện do ăn thực phẩm để ngoài nhiệt độ phòng quá lâu bị nhiễm khuẩn Salmonella gây sốt và rối loạn tiêu hóa."
+    }
+  ]
+}

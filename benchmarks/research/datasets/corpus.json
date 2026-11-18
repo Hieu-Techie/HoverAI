@@ -1,0 +1,157 @@
+{
+  "_meta": {
+    "description": "Synthetic labelled corpus (fictional entities, no pretrained-knowledge leakage) shared by the extraction, retrieval and summarization benchmarks.",
+    "language_mix": "4 Vietnamese + 4 English articles, 12 bilingual distractor passages",
+    "query_types": ["lexical", "paraphrase", "cross-lingual"],
+    "answer_span_rule": "A retrieved chunk is relevant iff it contains the normalised answer span (lower-cased word tokens)."
+  },
+  "articles": [
+    {
+      "id": "A1", "lang": "vi",
+      "title": "Aurora Motors mở rộng mạng trạm sạc nhanh",
+      "paragraphs": [
+        "Hãng xe điện Aurora Motors vừa công bố kế hoạch lắp đặt thêm 1.200 trạm sạc nhanh tại 30 tỉnh thành trước cuối năm 2027. Mỗi trạm có công suất tối đa 150 kW và có thể sạc đầy 80% pin trong khoảng 25 phút.",
+        "Theo ông Lê Minh Khoa, giám đốc vận hành, tổng vốn đầu tư cho dự án là 640 tỷ đồng, trong đó 40% đến từ nguồn vốn vay ưu đãi của ngân hàng phát triển.",
+        "Các trạm sạc sẽ được ưu tiên đặt dọc quốc lộ 1A và các tuyến cao tốc Bắc Nam để người dùng có thể di chuyển liên tỉnh mà không lo hết pin. Ứng dụng di động của hãng cho phép đặt chỗ sạc trước tối đa 30 phút.",
+        "Aurora Motors cho biết hiện có 85.000 xe đang lưu hành và kỳ vọng con số này tăng gấp đôi vào năm 2028 nhờ hạ tầng sạc được cải thiện."
+      ],
+      "reference_summary_vi": "Aurora Motors sẽ lắp thêm 1.200 trạm sạc nhanh 150 kW tại 30 tỉnh thành trước cuối năm 2027 với vốn 640 tỷ đồng. Các trạm ưu tiên dọc quốc lộ 1A và cao tốc Bắc Nam, kèm tính năng đặt chỗ sạc qua ứng dụng. Hãng kỳ vọng số xe lưu hành tăng gấp đôi từ 85.000 vào năm 2028.",
+      "queries": [
+        {"q": "Mỗi trạm sạc của Aurora Motors có công suất tối đa bao nhiêu?", "span": "150 kW", "type": "lexical"},
+        {"q": "Tổng vốn đầu tư dự án trạm sạc của hãng là bao nhiêu?", "span": "640 tỷ đồng", "type": "lexical"},
+        {"q": "Muốn nạp gần đầy pin ở điểm sạc của hãng thì mất mấy phút?", "span": "25 phút", "type": "paraphrase"}
+      ]
+    },
+    {
+      "id": "A2", "lang": "vi",
+      "title": "Ngân hàng Sao Việt triển khai xác thực sinh trắc học",
+      "paragraphs": [
+        "Ngân hàng Sao Việt bắt đầu áp dụng xác thực sinh trắc học khuôn mặt cho mọi giao dịch chuyển tiền trên 10 triệu đồng từ ngày 1 tháng 3. Biện pháp này nhằm giảm các vụ chiếm đoạt tài khoản qua tin nhắn giả mạo.",
+        "Số liệu nội bộ cho thấy trong quý IV năm ngoái ngân hàng ghi nhận 2.300 vụ lừa đảo trực tuyến, giảm 35% so với cùng kỳ nhờ hệ thống cảnh báo đường dẫn độc hại.",
+        "Khách hàng cần cập nhật ứng dụng lên phiên bản 5.2 trở lên và đăng ký khuôn mặt tại quầy hoặc qua camera điện thoại. Quá trình đăng ký mất khoảng 2 phút.",
+        "Chuyên gia an ninh mạng Trần Thu Hà khuyến cáo người dùng không bấm vào liên kết lạ và luôn kiểm tra tên miền trước khi nhập mật khẩu."
+      ],
+      "reference_summary_vi": "Ngân hàng Sao Việt áp dụng xác thực khuôn mặt cho giao dịch chuyển tiền trên 10 triệu đồng từ ngày 1 tháng 3 nhằm giảm chiếm đoạt tài khoản. Quý IV ngân hàng ghi nhận 2.300 vụ lừa đảo, giảm 35% nhờ cảnh báo đường dẫn độc hại. Khách hàng cần ứng dụng phiên bản 5.2 trở lên và được khuyến cáo kiểm tra tên miền trước khi nhập mật khẩu.",
+      "queries": [
+        {"q": "Giao dịch từ bao nhiêu tiền phải xác thực khuôn mặt tại Ngân hàng Sao Việt?", "span": "trên 10 triệu đồng", "type": "lexical"},
+        {"q": "Ngân hàng ghi nhận bao nhiêu vụ lừa đảo trực tuyến trong quý IV?", "span": "2.300 vụ", "type": "lexical"},
+        {"q": "Muốn đăng ký khuôn mặt thì ứng dụng ngân hàng phải ở bản nào?", "span": "phiên bản 5.2", "type": "paraphrase"}
+      ]
+    },
+    {
+      "id": "A3", "lang": "vi",
+      "title": "Thành phố Bình Hải thí điểm xe buýt chạy bằng hydro",
+      "paragraphs": [
+        "Thành phố Bình Hải bắt đầu thí điểm 20 xe buýt chạy bằng nhiên liệu hydro trên tuyến ven biển dài 24 km. Dự án kéo dài 18 tháng do một liên doanh Nhật Bản Việt Nam tài trợ.",
+        "Mỗi xe có thể chạy 400 km sau một lần nạp hydro kéo dài 10 phút và chỉ thải ra hơi nước. Giá vé giữ nguyên 8.000 đồng mỗi lượt trong thời gian thí điểm.",
+        "Tuy nhiên, các chuyên gia lo ngại chi phí sản xuất hydro xanh vẫn cao, khoảng gấp ba lần dầu diesel tính theo quãng đường, nên việc nhân rộng cần thêm hỗ trợ ngân sách."
+      ],
+      "reference_summary_vi": "Thành phố Bình Hải thí điểm 20 xe buýt hydro trên tuyến ven biển 24 km trong 18 tháng. Mỗi xe chạy 400 km sau lần nạp 10 phút, giá vé giữ 8.000 đồng. Chuyên gia lo ngại chi phí hydro xanh gấp ba lần diesel nên cần thêm hỗ trợ ngân sách.",
+      "queries": [
+        {"q": "Mỗi xe buýt hydro chạy được bao xa sau một lần nạp?", "span": "400 km", "type": "lexical"},
+        {"q": "Giá vé trong thời gian thí điểm xe buýt hydro là bao nhiêu?", "span": "8.000 đồng mỗi lượt", "type": "lexical"},
+        {"q": "Thử nghiệm xe không khói ở Bình Hải sẽ diễn ra trong bao nhiêu tháng?", "span": "18 tháng", "type": "paraphrase"}
+      ]
+    },
+    {
+      "id": "A4", "lang": "vi",
+      "title": "Sàn thương mại điện tử Muaviet siết quy định bán hàng",
+      "paragraphs": [
+        "Sàn thương mại điện tử Muaviet thông báo từ quý sau sẽ yêu cầu mọi người bán phải xác minh danh tính bằng căn cước công dân gắn chip. Người bán chưa xác minh sẽ bị hạn chế đăng tối đa 10 sản phẩm.",
+        "Công ty cho biết đã gỡ 120.000 tin đăng hàng giả trong sáu tháng đầu năm và khóa 3.400 gian hàng vi phạm.",
+        "Người mua được hoàn tiền trong vòng 7 ngày nếu hàng nhận được không đúng mô tả. Muaviet cũng ra mắt biểu tượng Chính hãng cho các thương hiệu đã được kiểm duyệt."
+      ],
+      "reference_summary_vi": "Muaviet yêu cầu người bán xác minh bằng căn cước công dân gắn chip, người chưa xác minh chỉ được đăng tối đa 10 sản phẩm. Sàn đã gỡ 120.000 tin đăng hàng giả và khóa 3.400 gian hàng trong sáu tháng. Người mua được hoàn tiền trong 7 ngày nếu hàng sai mô tả.",
+      "queries": [
+        {"q": "Người bán chưa xác minh trên Muaviet bị hạn chế đăng bao nhiêu sản phẩm?", "span": "tối đa 10 sản phẩm", "type": "lexical"},
+        {"q": "Muaviet đã gỡ bao nhiêu tin đăng hàng giả?", "span": "120.000 tin đăng", "type": "lexical"},
+        {"q": "Nếu món hàng nhận về sai so với quảng cáo thì trong mấy ngày được trả lại tiền?", "span": "trong vòng 7 ngày", "type": "paraphrase"}
+      ]
+    },
+    {
+      "id": "A5", "lang": "en",
+      "title": "Lumen Labs releases compact language model for laptops",
+      "paragraphs": [
+        "Lumen Labs has released Lumen-Mini, a language model with 3 billion parameters designed to run on consumer laptops without a dedicated graphics card. The model is distributed under an open license and weighs about 2 gigabytes after quantization.",
+        "In internal tests the model answered 71 percent of questions correctly on a common reasoning benchmark, roughly matching models twice its size from last year. Latency averaged 38 tokens per second on a mid-range processor.",
+        "Chief scientist Priya Raman said the team trained the model on 1.5 trillion tokens of filtered text and used distillation from a larger teacher model to retain accuracy.",
+        "Critics note that the benchmark results were not independently verified and that the model still struggles with long documents beyond 8,000 tokens."
+      ],
+      "reference_summary_vi": "Lumen Labs phát hành Lumen-Mini, mô hình ngôn ngữ 3 tỷ tham số chạy được trên laptop không cần card đồ họa, dung lượng khoảng 2 GB sau lượng tử hóa. Mô hình đạt 71% câu đúng trên bài kiểm tra suy luận và 38 token mỗi giây. Giới phê bình lưu ý kết quả chưa được kiểm chứng độc lập và mô hình còn yếu với tài liệu dài hơn 8.000 token.",
+      "queries": [
+        {"q": "How many parameters does Lumen-Mini have?", "span": "3 billion parameters", "type": "lexical"},
+        {"q": "How many tokens was the Lumen-Mini model trained on?", "span": "1.5 trillion tokens", "type": "lexical"},
+        {"q": "How quickly does the compact model generate text on an ordinary laptop processor?", "span": "38 tokens per second", "type": "paraphrase"}
+      ]
+    },
+    {
+      "id": "A6", "lang": "en",
+      "title": "Retrieval-augmented tools reduce support costs",
+      "paragraphs": [
+        "A survey of 240 customer support teams found that those using retrieval-augmented assistants resolved tickets 28 percent faster than teams without them. The study was conducted by the Northfield Institute over nine months.",
+        "Most teams indexed their internal help articles in a vector database and limited each answer to the top three retrieved passages to keep responses grounded.",
+        "However, 19 percent of teams reported hallucinated answers when the retrieved passages did not contain the requested fact, which led several to add a fallback message that asks the customer to contact a human agent.",
+        "Researchers recommend measuring retrieval recall separately from answer quality, since a weak retriever caps the accuracy of any generator."
+      ],
+      "reference_summary_vi": "Khảo sát 240 đội hỗ trợ khách hàng của Viện Northfield cho thấy trợ lý truy xuất giúp xử lý yêu cầu nhanh hơn 28%. Đa số đội lập chỉ mục bài hướng dẫn nội bộ và chỉ dùng ba đoạn truy xuất hàng đầu cho mỗi câu trả lời. 19% đội gặp câu trả lời bịa khi không truy xuất được thông tin, và các nhà nghiên cứu khuyên đo riêng độ phủ truy xuất.",
+      "queries": [
+        {"q": "How much faster did teams resolve tickets with retrieval-augmented assistants?", "span": "28 percent faster", "type": "lexical"},
+        {"q": "How many retrieved passages were used per answer?", "span": "top three retrieved passages", "type": "lexical"},
+        {"q": "What fraction of support teams saw made-up answers?", "span": "19 percent of teams", "type": "paraphrase"}
+      ]
+    },
+    {
+      "id": "A7", "lang": "en",
+      "title": "City council approves cycling network",
+      "paragraphs": [
+        "The Riverton city council voted 9 to 4 on Tuesday to approve a 62 million dollar plan that will add 85 kilometers of protected bike lanes over the next five years. Construction on the first phase begins in April.",
+        "Supporters argue that the network will cut downtown car trips by an estimated 12 percent, while opponents worry about the loss of 1,100 street parking spaces.",
+        "Mayor Elena Brooks said a bike-share program with 2,000 shared bicycles will launch alongside the lanes, funded partly by a regional transport grant of 18 million dollars."
+      ],
+      "reference_summary_vi": "Hội đồng thành phố Riverton thông qua kế hoạch 62 triệu đô la với 85 km làn xe đạp được bảo vệ trong năm năm, giai đoạn đầu bắt đầu từ tháng Tư. Người ủng hộ kỳ vọng giảm 12% chuyến xe ô tô vào trung tâm, người phản đối lo mất 1.100 chỗ đỗ xe. Thị trưởng cho biết chương trình 2.000 xe đạp chia sẻ sẽ ra mắt cùng, một phần nhờ khoản tài trợ 18 triệu đô la.",
+      "queries": [
+        {"q": "How long are the protected bike lanes in the Riverton plan?", "span": "85 kilometers", "type": "lexical"},
+        {"q": "How many street parking spaces will be lost?", "span": "1,100 street parking spaces", "type": "lexical"},
+        {"q": "How large is the regional transport grant behind the bike-share program?", "span": "18 million dollars", "type": "paraphrase"}
+      ]
+    },
+    {
+      "id": "A8", "lang": "en",
+      "title": "Altamar solar farm begins exporting power",
+      "paragraphs": [
+        "The Altamar solar farm, one of the largest in the region with a capacity of 480 megawatts, began exporting electricity to the national grid on Monday after two years of construction.",
+        "The project covers 900 hectares and includes 1.2 million panels together with a battery system able to store 600 megawatt-hours.",
+        "Operator Sunbridge Energy expects the plant to supply enough electricity for 250,000 homes and to avoid roughly 410,000 tonnes of carbon dioxide emissions each year.",
+        "Local farmers raised concerns about water use for panel cleaning, and the company agreed to recycle rainwater to cover at least 70 percent of its needs."
+      ],
+      "reference_summary_vi": "Trang trại điện mặt trời Altamar công suất 480 MW bắt đầu hòa lưới quốc gia sau hai năm xây dựng, gồm 1,2 triệu tấm pin và hệ thống lưu trữ 600 MWh. Sunbridge Energy kỳ vọng cấp điện cho 250.000 hộ và giảm khoảng 410.000 tấn CO2 mỗi năm. Công ty cam kết tái sử dụng nước mưa cho ít nhất 70% nhu cầu làm sạch pin.",
+      "queries": [
+        {"q": "What is the capacity of the Altamar solar farm?", "span": "480 megawatts", "type": "lexical"},
+        {"q": "How many homes can the Altamar plant supply?", "span": "250,000 homes", "type": "lexical"},
+        {"q": "How much of its cleaning water will the company cover by reusing rain?", "span": "at least 70 percent", "type": "paraphrase"}
+      ]
+    }
+  ],
+  "cross_lingual_queries": [
+    {"q": "Mô hình nhỏ của Lumen Labs có bao nhiêu tham số?", "span": "3 billion parameters", "doc": "A5"},
+    {"q": "Các đội hỗ trợ khách hàng xử lý yêu cầu nhanh hơn bao nhiêu phần trăm nhờ trợ lý truy xuất?", "span": "28 percent faster", "doc": "A6"},
+    {"q": "Kế hoạch làn xe đạp được bảo vệ ở Riverton dài bao nhiêu km?", "span": "85 kilometers", "doc": "A7"},
+    {"q": "Trang trại điện mặt trời Altamar có công suất bao nhiêu?", "span": "480 megawatts", "doc": "A8"},
+    {"q": "How far can each hydrogen bus travel on one refill?", "span": "400 km", "doc": "A3"},
+    {"q": "What transfer amount requires face verification at Sao Viet Bank?", "span": "trên 10 triệu đồng", "doc": "A2"}
+  ],
+  "distractors": [
+    {"id": "D1", "lang": "vi", "text": "Trạm sạc xe máy điện công suất 22 kW được lắp tại các chung cư mới, cho phép nạp đầy pin trong hai giờ. Cư dân thanh toán qua ứng dụng ngân hàng và hóa đơn được gộp vào phí quản lý hàng tháng."},
+    {"id": "D2", "lang": "vi", "text": "Một ngân hàng khác bắt buộc nhập mã OTP gồm sáu chữ số cho mỗi giao dịch trực tuyến. Mã có hiệu lực 90 giây và được gửi qua tin nhắn hoặc ứng dụng xác thực."},
+    {"id": "D3", "lang": "vi", "text": "Dự án điện gió ngoài khơi dự kiến cung cấp 300 megawatt cho lưới điện miền Trung. Giai đoạn khảo sát sẽ hoàn tất trong năm tới và cần 14 tàu chuyên dụng."},
+    {"id": "D4", "lang": "vi", "text": "Một sàn bán hàng trực tuyến khác miễn phí vận chuyển cho đơn từ 150.000 đồng. Chương trình áp dụng cho khách hàng thân thiết vào các ngày cuối tuần."},
+    {"id": "D5", "lang": "vi", "text": "Nhóm sinh viên phát triển phần mềm nhận dạng tiếng Việt với độ chính xác 92% trong môi trường yên tĩnh. Mô hình chạy offline trên điện thoại và nặng 150 megabyte."},
+    {"id": "D6", "lang": "vi", "text": "Bảo tàng thành phố mở cửa miễn phí vào chủ nhật đầu tiên của mỗi tháng. Triển lãm mới trưng bày 300 hiện vật gốm cổ từ thế kỷ mười lăm."},
+    {"id": "D7", "lang": "en", "text": "A rival electric carmaker announced a battery swap network of 400 stations. Each swap takes under five minutes and the subscription costs 99 dollars per month."},
+    {"id": "D8", "lang": "en", "text": "The university library extended its opening hours to midnight during exams. Students can reserve study rooms for up to three hours through the campus app."},
+    {"id": "D9", "lang": "en", "text": "A new open-source database engine claims to handle 2 million writes per second on commodity hardware. The project is maintained by 40 volunteers and released under a permissive license."},
+    {"id": "D10", "lang": "en", "text": "Regulators fined a payments company 4 million dollars for failing to detect fraudulent transfers. The company promised to deploy additional monitoring by the end of the year."},
+    {"id": "D11", "lang": "en", "text": "Wind turbine manufacturers are testing blades 110 meters long that can generate 15 megawatts each. The blades are made of recyclable resin to reduce landfill waste."},
+    {"id": "D12", "lang": "en", "text": "A language-learning app added speech feedback powered by a small on-device model. Early users completed 20 percent more lessons per week than before the feature launched."}
+  ]
+}

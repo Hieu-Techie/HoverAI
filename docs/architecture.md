@@ -776,4 +776,16 @@ flowchart LR
 
 ---
 
+## 14. Testing & Benchmarking Infrastructure
+
+| File / Thư mục | Mục đích |
+|---|---|
+| `TEST_AND_BENCHMARK.md` | Kế hoạch kiểm thử chi tiết (7 Suites, 52 test cases) và báo cáo kết quả Benchmark hiệu năng (`BM-01` → `BM-10`). |
+| `run_test_and_benchmark.py` | Script kiểm thử tự động & đo kiểm hiệu năng toàn hệ thống, in kết quả trực tiếp ra CMD và tự động cập nhật `TEST_AND_BENCHMARK.md`. |
+| `benchmarks/research/RESEARCH_REPORT.md` | Báo cáo đánh giá chất lượng theo hướng nghiên cứu thực nghiệm (`E1`, `E1b`, `E2`, `E3`, `E4`, `E5`, `E6`) kèm khoảng tin cậy Bootstrap 95% và kiểm định McNemar. |
+| `benchmarks/research/run_research_benchmark.py` | Script thực nghiệm nghiên cứu đối chiếu các baseline, ablation và datasets có nhãn (`phishing.json`, `clickbait.json`, `corpus.json`). |
+| `test.html` & `test_pages/` | Bảng điều khiển kiểm thử trực quan và các trang HTML mẫu cục bộ (phục vụ qua `/test-pages/*`) để kiểm thử Alt+Hover thực tế. |
+
+---
+
 *Tài liệu này mô tả thiết kế đích của hệ thống HoverAI (5 modules). Các phần đánh dấu ❌ là kế hoạch thiết kế chưa được triển khai.*

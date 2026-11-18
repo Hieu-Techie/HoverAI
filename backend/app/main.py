@@ -6,10 +6,12 @@ from dotenv import load_dotenv
 # đọc được biến môi trường tại thời điểm import.
 load_dotenv()
 
+from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
+from fastapi.staticfiles import StaticFiles
 from app.config import settings
 from app.models.core import BaseResponse, HealthResponse
 from app.routes import security
@@ -68,6 +70,10 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 app.include_router(security.router)
 app.include_router(content.router)
 app.include_router(rag.router)  # FR4.1 / FR4.2 / FR4.3
+
+_TEST_PAGES_DIR = Path(__file__).resolve().parents[2] / "test_pages"
+if _TEST_PAGES_DIR.is_dir():
+    app.mount("/test-pages", StaticFiles(directory=str(_TEST_PAGES_DIR), html=True), name="test-pages")
 
 @app.get("/", response_model=BaseResponse)
 async def health_check():
