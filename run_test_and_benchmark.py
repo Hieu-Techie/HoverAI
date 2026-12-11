@@ -48,6 +48,10 @@ TEMP_CHROMA_DIR = tempfile.mkdtemp(prefix="hoverai_benchmark_chroma_")
 os.environ["RAG_PERSIST_DIR"] = TEMP_CHROMA_DIR
 os.environ["ANONYMIZED_TELEMETRY"] = "False"
 
+from dotenv import load_dotenv  # noqa: E402
+
+load_dotenv(ROOT_DIR / ".env")
+
 from app.config import (  # noqa: E402
     ExtractionConfig,
     GeminiConfig,
@@ -1227,11 +1231,25 @@ def run_suite_7_e2e_routes() -> None:
 
     def tc_e2e_01() -> str:
         if HAS_LOOPBACK_SOCKET:
-            from fastapi.testclient import TestClient
+            try:
+                from fastapi.testclient import TestClient
 
-            client = TestClient(app)
-            r_root = client.get("/").json()
-            r_health = client.get("/api/health").json()
+                client = TestClient(app)
+                r_root = client.get("/").json()
+                r_health = client.get("/api/health").json()
+            except TypeError:
+                import httpx
+
+                async def _probe_asgi():
+                    async with httpx.AsyncClient(
+                        transport=httpx.ASGITransport(app=app),
+                        base_url="http://testserver",
+                    ) as async_client:
+                        res_root = await async_client.get("/")
+                        res_health = await async_client.get("/api/health")
+                        return res_root.json(), res_health.json()
+
+                r_root, r_health = run_async(_probe_asgi())
         else:
             r_root = run_async(health_check())
             r_health = run_async(api_health())

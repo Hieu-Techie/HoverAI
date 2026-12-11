@@ -194,101 +194,101 @@ flowchart LR
 
 ## 5. Kết quả Thực thi Kiểm thử (Test Execution Results)
 
-> **Thời điểm chạy gần nhất:** `2026-11-18 15:31:04`
+> **Thời điểm chạy gần nhất:** `2026-11-19 16:38:56`
 > **Lệnh thực thi:** `.\venv\Scripts\python.exe run_test_and_benchmark.py`
-> **Tổng kết:** **52/52 PASS** (`0 FAIL`) — Tổng thời gian chạy: `21.04s`
+> **Tổng kết:** **52/52 PASS** (`0 FAIL`) — Tổng thời gian chạy: `73.76s`
 
 | Mã Test | Bộ Kiểm thử (Suite) | Yêu cầu / Quy tắc | Tên Kịch bản | Trạng thái | Thời gian | Chi tiết Kết quả Thực tế |
 |---------|---------------------|-------------------|--------------|------------|-----------|--------------------------|
-| `TC-RULE-01` | Suite 1: Coding Rules | `R-BE-01` | Không hardcode cấu hình ngoài app/config.py | **✅ PASS** | `66.48 ms` | Đã quét 48 file Python; 141 tham chiếu settings.*; 0 vi phạm hardcode |
-| `TC-RULE-02` | Suite 1: Coding Rules | `R-BE-02` | Cô lập 100% lời gọi ngoại vi trong app/gateway/ | **✅ PASS** | `8.94 ms` | Đã kiểm tra 34 file ngoài gateway (0 gọi trực tiếp SDK ngoài); đủ 8 module trong app/gateway/ |
-| `TC-RULE-03` | Suite 1: Coding Rules | `R-BE-03` | Prompt templates tách biệt trong app/prompts/ | **✅ PASS** | `0.90 ms` | Đủ 4 module prompt (article_prompts.py, product_prompts.py, rag_prompts.py, video_prompts.py) được import chuẩn vào các summarizers & RAG |
-| `TC-RULE-04` | Suite 1: Coding Rules | `R-BE-04` | Tập trung hóa parse Gemini tại gemini_parser.py | **✅ PASS** | `0.37 ms` | Cả 3 summarizer (article_summarizer.py, product_summarizer.py, video_summarizer.py) đều gọi gemini_parser.py, 0 lặp lại splitlines() |
-| `TC-RULE-05` | Suite 1: Coding Rules | `R-BE-05` | Routes mỏng, không chứa business logic trực tiếp | **✅ PASS** | `0.39 ms` | Cả 3 file route (security.py, content.py, rag.py) chỉ chứa HTTP adapter & error mapping |
-| `TC-RULE-06` | Suite 1: Coding Rules | `R-BE-06` | BYOK pattern an toàn ở tầng service khi thiếu API key | **✅ PASS** | `0.63 ms` | summarize_article, summarize_product, summarize_video trả về None an toàn khi api_key=None |
-| `TC-RULE-07` | Suite 1: Coding Rules | `R-BE-07 & R-BE-08` | Đồng bộ 100% biến config.py với .env.example & JSON List[str] | **✅ PASS** | `0.88 ms` | 100% (76/76) biến cấu hình khớp prefix với .env.example; GEMINI_FALLBACK_MODELS đúng chuẩn JSON ['gemini-3.5-flash-lite', 'gemini-3.5-flash'] |
-| `TC-RULE-09` | Suite 1: Coding Rules | `R-BE-09` | Không import từ compatibility facades trong code mới | **✅ PASS** | `22.93 ms` | 0 module import từ compatibility facades (gemini_client.py / jina_reader.py) |
-| `TC-RULE-10` | Suite 1: Coding Rules | `R-FE-01..05` | Kiến trúc Frontend 3 lớp, cô lập URL backend & thứ tự load manifest.json | **✅ PASS** | `35.48 ms` | Thứ tự 11 file trong manifest.json đúng chuẩn; BACKEND_API_BASE chỉ ở dòng 1 background.js; 0 thao tác DOM trong services/* |
-| `TC-RULE-11` | Suite 1: Coding Rules | `R-GEN-01..05` | Bảo mật .gitignore, placeholder keys & chuẩn mã lỗi SNAKE_CASE_CAPS | **✅ PASS** | `0.91 ms` | .env đã có trong .gitignore; .env.example dùng placeholder an toàn; đầy đủ mô tả đơn vị |
-| `TC-M1-01` | Suite 2: Module 1 (UI) | `FR1.1` | Kích hoạt có điều kiện Alt + Hover & Debounce 300ms | **✅ PASS** | `0.33 ms` | Xác nhận lắng nghe phím Alt, debounce 300ms, huỷ timer khi mouseout và bộ đếm analysisSequence chống race condition |
-| `TC-M1-02` | Suite 2: Module 1 (UI) | `FR1.2` | Bóc tách & chuẩn hóa URL HTTP/HTTPS hợp lệ | **✅ PASS** | `0.04 ms` | Kết quả chuẩn hóa: domain='youtube.com', normalized='https://www.youtube.com/watch' |
-| `TC-M1-03` | Suite 2: Module 1 (UI) | `FR1.2` | Từ chối anchor (#), javascript:, mailto:, ftp:// và chuỗi rỗng | **✅ PASS** | `0.02 ms` | Đã từ chối chính xác toàn bộ 6 liên kết không hợp lệ (#, javascript:, mailto:, ftp://) |
-| `TC-M1-04` | Suite 2: Module 1 (UI) | `FR1.2` | Giới hạn độ dài Anchor Text (100 ký tự) | **✅ PASS** | `0.15 ms` | Anchor text được trim() và giới hạn đúng 100 ký tự (ANCHOR_TEXT_MAX_CHARS=100) |
-| `TC-M1-05` | Suite 2: Module 1 (UI) | `FR1.3` | Smart Positioning: Vị trí chuẩn không tràn màn hình | **✅ PASS** | `0.01 ms` | Chuột tại (200, 150) trên màn 1920x1080 -> Tọa độ Popup: {'left': 215, 'top': 165} |
-| `TC-M1-06` | Suite 2: Module 1 (UI) | `FR1.3` | Smart Positioning: Tự động lật Trái/Trên khi gần mép phải/dưới | **✅ PASS** | `0.01 ms` | Chuột tại (1800, 950) sát góc phải dưới -> Tự động lật về {'left': 1305, 'top': 535} |
-| `TC-M1-07` | Suite 2: Module 1 (UI) | `FR1.3` | Smart Positioning: Chống tràn trên màn hình nhỏ hơn Popup | **✅ PASS** | `0.02 ms` | Màn hình nhỏ (400x350) ghim an toàn trong biên: góc trên={'left': 12, 'top': 12}, góc dưới={'left': 12, 'top': 12} |
-| `TC-M1-08` | Suite 2: Module 1 (UI) | `FR1.3` | Ánh xạ tên hiển thị trang web (getSiteName) | **✅ PASS** | `0.16 ms` | Xác nhận bảng ánh xạ tên trang tiếng Việt & quốc tế trong getSiteName() |
-| `TC-M2-01` | Suite 3: Module 2 (Security) | `FR2.1` | Kiểm tra URL an toàn & lưu trữ TTLCache | **✅ PASS** | `0.54 ms` | URL an toàn trả về {safe: True, threat_type: 'NONE'} và lưu TTLCache (chỉ gọi gateway 1 lần cho 2 truy vấn) |
-| `TC-M2-02` | Suite 3: Module 2 (Security) | `FR2.1` | Phát hiện URL chứa mã độc (MALWARE / SOCIAL_ENGINEERING) | **✅ PASS** | `0.41 ms` | URL độc hại bị chặn {safe: False, threat_type: 'MALWARE'} và lưu cache |
-| `TC-M2-03` | Suite 3: Module 2 (Security) | `FR2.1` | Fail-closed khi lỗi/timeout & không cache kết quả lỗi tạm thời | **✅ PASS** | `0.67 ms` | Cả 4 mã lỗi tạm thời (API_KEY_MISSING, TIMEOUT, UNKNOWN_ERROR, API_ERROR_503) đều fail-closed (safe=False) và KHÔNG lưu vào cache |
+| `TC-RULE-01` | Suite 1: Coding Rules | `R-BE-01` | Không hardcode cấu hình ngoài app/config.py | **✅ PASS** | `40.16 ms` | Đã quét 48 file Python; 142 tham chiếu settings.*; 0 vi phạm hardcode |
+| `TC-RULE-02` | Suite 1: Coding Rules | `R-BE-02` | Cô lập 100% lời gọi ngoại vi trong app/gateway/ | **✅ PASS** | `28.76 ms` | Đã kiểm tra 34 file ngoài gateway (0 gọi trực tiếp SDK ngoài); đủ 8 module trong app/gateway/ |
+| `TC-RULE-03` | Suite 1: Coding Rules | `R-BE-03` | Prompt templates tách biệt trong app/prompts/ | **✅ PASS** | `2.62 ms` | Đủ 4 module prompt (article_prompts.py, product_prompts.py, rag_prompts.py, video_prompts.py) được import chuẩn vào các summarizers & RAG |
+| `TC-RULE-04` | Suite 1: Coding Rules | `R-BE-04` | Tập trung hóa parse Gemini tại gemini_parser.py | **✅ PASS** | `1.73 ms` | Cả 3 summarizer (article_summarizer.py, product_summarizer.py, video_summarizer.py) đều gọi gemini_parser.py, 0 lặp lại splitlines() |
+| `TC-RULE-05` | Suite 1: Coding Rules | `R-BE-05` | Routes mỏng, không chứa business logic trực tiếp | **✅ PASS** | `1.60 ms` | Cả 3 file route (security.py, content.py, rag.py) chỉ chứa HTTP adapter & error mapping |
+| `TC-RULE-06` | Suite 1: Coding Rules | `R-BE-06` | BYOK pattern an toàn ở tầng service khi thiếu API key | **✅ PASS** | `2.84 ms` | summarize_article, summarize_product, summarize_video trả về None an toàn khi api_key=None |
+| `TC-RULE-07` | Suite 1: Coding Rules | `R-BE-07 & R-BE-08` | Đồng bộ 100% biến config.py với .env.example & JSON List[str] | **✅ PASS** | `1.32 ms` | 100% (76/76) biến cấu hình khớp prefix với .env.example; GEMINI_FALLBACK_MODELS đúng chuẩn JSON ['gemini-3.5-flash-lite', 'gemini-3.5-flash'] |
+| `TC-RULE-09` | Suite 1: Coding Rules | `R-BE-09` | Không import từ compatibility facades trong code mới | **✅ PASS** | `32.68 ms` | 0 module import từ compatibility facades (gemini_client.py / jina_reader.py) |
+| `TC-RULE-10` | Suite 1: Coding Rules | `R-FE-01..05` | Kiến trúc Frontend 3 lớp, cô lập URL backend & thứ tự load manifest.json | **✅ PASS** | `14.36 ms` | Thứ tự 11 file trong manifest.json đúng chuẩn; BACKEND_API_BASE chỉ ở dòng 1 background.js; 0 thao tác DOM trong services/* |
+| `TC-RULE-11` | Suite 1: Coding Rules | `R-GEN-01..05` | Bảo mật .gitignore, placeholder keys & chuẩn mã lỗi SNAKE_CASE_CAPS | **✅ PASS** | `1.05 ms` | .env đã có trong .gitignore; .env.example dùng placeholder an toàn; đầy đủ mô tả đơn vị |
+| `TC-M1-01` | Suite 2: Module 1 (UI) | `FR1.1` | Kích hoạt có điều kiện Alt + Hover & Debounce 300ms | **✅ PASS** | `1.40 ms` | Xác nhận lắng nghe phím Alt, debounce 300ms, huỷ timer khi mouseout và bộ đếm analysisSequence chống race condition |
+| `TC-M1-02` | Suite 2: Module 1 (UI) | `FR1.2` | Bóc tách & chuẩn hóa URL HTTP/HTTPS hợp lệ | **✅ PASS** | `0.06 ms` | Kết quả chuẩn hóa: domain='youtube.com', normalized='https://www.youtube.com/watch' |
+| `TC-M1-03` | Suite 2: Module 1 (UI) | `FR1.2` | Từ chối anchor (#), javascript:, mailto:, ftp:// và chuỗi rỗng | **✅ PASS** | `0.03 ms` | Đã từ chối chính xác toàn bộ 6 liên kết không hợp lệ (#, javascript:, mailto:, ftp://) |
+| `TC-M1-04` | Suite 2: Module 1 (UI) | `FR1.2` | Giới hạn độ dài Anchor Text (100 ký tự) | **✅ PASS** | `0.66 ms` | Anchor text được trim() và giới hạn đúng 100 ký tự (ANCHOR_TEXT_MAX_CHARS=100) |
+| `TC-M1-05` | Suite 2: Module 1 (UI) | `FR1.3` | Smart Positioning: Vị trí chuẩn không tràn màn hình | **✅ PASS** | `0.02 ms` | Chuột tại (200, 150) trên màn 1920x1080 -> Tọa độ Popup: {'left': 215, 'top': 165} |
+| `TC-M1-06` | Suite 2: Module 1 (UI) | `FR1.3` | Smart Positioning: Tự động lật Trái/Trên khi gần mép phải/dưới | **✅ PASS** | `0.02 ms` | Chuột tại (1800, 950) sát góc phải dưới -> Tự động lật về {'left': 1305, 'top': 535} |
+| `TC-M1-07` | Suite 2: Module 1 (UI) | `FR1.3` | Smart Positioning: Chống tràn trên màn hình nhỏ hơn Popup | **✅ PASS** | `0.01 ms` | Màn hình nhỏ (400x350) ghim an toàn trong biên: góc trên={'left': 12, 'top': 12}, góc dưới={'left': 12, 'top': 12} |
+| `TC-M1-08` | Suite 2: Module 1 (UI) | `FR1.3` | Ánh xạ tên hiển thị trang web (getSiteName) | **✅ PASS** | `0.59 ms` | Xác nhận bảng ánh xạ tên trang tiếng Việt & quốc tế trong getSiteName() |
+| `TC-M2-01` | Suite 3: Module 2 (Security) | `FR2.1` | Kiểm tra URL an toàn & lưu trữ TTLCache | **✅ PASS** | `2.68 ms` | URL an toàn trả về {safe: True, threat_type: 'NONE'} và lưu TTLCache (chỉ gọi gateway 1 lần cho 2 truy vấn) |
+| `TC-M2-02` | Suite 3: Module 2 (Security) | `FR2.1` | Phát hiện URL chứa mã độc (MALWARE / SOCIAL_ENGINEERING) | **✅ PASS** | `1.66 ms` | URL độc hại bị chặn {safe: False, threat_type: 'MALWARE'} và lưu cache |
+| `TC-M2-03` | Suite 3: Module 2 (Security) | `FR2.1` | Fail-closed khi lỗi/timeout & không cache kết quả lỗi tạm thời | **✅ PASS** | `3.28 ms` | Cả 4 mã lỗi tạm thời (API_KEY_MISSING, TIMEOUT, UNKNOWN_ERROR, API_ERROR_503) đều fail-closed (safe=False) và KHÔNG lưu vào cache |
 | `TC-M2-04` | Suite 3: Module 2 (Security) | `FR2.2` | Anchor text thông thường không gây cảnh báo giả (False Positive = 0) | **✅ PASS** | `0.01 ms` | Toàn bộ 4 mẫu văn bản hiển thị tự nhiên đều hợp lệ (False Positive = 0%) |
-| `TC-M2-05` | Suite 3: Module 2 (Security) | `FR2.2` | Chấp nhận cùng tên miền và subdomain hợp lệ | **✅ PASS** | `0.07 ms` | Xác nhận chính xác 4 trường hợp cùng domain gốc và subdomain hợp lệ |
-| `TC-M2-06` | Suite 3: Module 2 (Security) | `FR2.2` | Ánh xạ hai chiều toàn bộ 9 cặp KNOWN_ALIASES (youtu.be, fb.com, x.com...) | **✅ PASS** | `0.16 ms` | Kiểm tra 2 chiều thành công cho toàn bộ 9 cặp alias tên miền |
-| `TC-M2-07` | Suite 3: Module 2 (Security) | `FR2.2` | Xử lý tên miền hậu tố kép (co.uk, co.jp, com.au...) | **✅ PASS** | `0.03 ms` | Xử lý chính xác các tên miền hậu tố kép (.co.uk, .co.jp, .com.au, .com.br, .co.in) |
-| `TC-M2-08` | Suite 3: Module 2 (Security) | `FR2.2` | Phát hiện 100% link giả mạo tên miền (Typosquatting / Prefix / Subdomain Attack) | **✅ PASS** | `0.04 ms` | Phát hiện 100% (4/4) mẫu giả mạo tên miền (prefix spoofing, subdomain takeover, typosquatting) |
-| `TC-M3-01` | Suite 4: Module 3 (Content) | `Classifier` | Phân loại chính xác URL Video (13 nền tảng & 5 đuôi media) | **✅ PASS** | `0.05 ms` | Phân loại đúng 8/8 URL nền tảng video & file media thành ContentType.VIDEO |
-| `TC-M3-02` | Suite 4: Module 3 (Content) | `Classifier` | Phân loại trang Sản phẩm (Path, E-commerce heuristic, JSON-LD) vs Bài viết | **✅ PASS** | `74.33 ms` | Nhận diện đúng 5 URL sản phẩm + JSON-LD HTML; loại trừ đúng 4 trang tìm kiếm/giỏ hàng/bài báo |
-| `TC-M3-03` | Suite 4: Module 3 (Content) | `FR3.1` | Trích xuất bài báo chuẩn bằng Trafilatura & loại bỏ boilerplate | **✅ PASS** | `6.53 ms` | Trích xuất thành công qua trafilatura (573 ký tự), tiêu đề='Trí tuệ nhân tạo tạo sinh bùng nổ năm 2026' |
-| `TC-M3-04` | Suite 4: Module 3 (Content) | `FR3.1` | Chuỗi fallback tự động: Trafilatura -> Newspaper3k -> Jina Reader | **✅ PASS** | `12.85 ms` | Chuỗi fallback tự động hoạt động đúng: Trafilatura -> Newspaper3k -> Jina Reader |
-| `TC-M3-05` | Suite 4: Module 3 (Content) | `FR3.1` | Phát hiện và chặn HTML_EMPTY, SOURCE_BOT_CHALLENGE (Cloudflare) & HTML_TOO_LARGE | **✅ PASS** | `0.37 ms` | Bắt chính xác cả 3 ngoại lệ: HTML_EMPTY, SOURCE_BOT_CHALLENGE (Cloudflare), và HTML_TOO_LARGE |
-| `TC-M3-06` | Suite 4: Module 3 (Content) | `FR3.2` | Trích xuất Sản phẩm 5 lớp (JSON-LD, OG, Microdata, H1/Title, SPA) & Format tiền tệ | **✅ PASS** | `2.87 ms` | Kiểm chứng thành công cả 5 lớp trích xuất Sản phẩm (JSON-LD, OpenGraph, Microdata, H1/Title, SPA) & format tiền tệ (₫, $) |
-| `TC-M3-07` | Suite 4: Module 3 (Content) | `FR3.3` | Bóc tách YouTube ID (5 định dạng) & tải song song Transcript + oEmbed | **✅ PASS** | `0.97 ms` | Bóc tách đúng ID 11 ký tự cho cả 5 định dạng URL YouTube + tải song song oEmbed & Transcript |
-| `TC-M3-08` | Suite 4: Module 3 (Content) | `FR3.4` | Tóm tắt dự đoán từ Metadata kèm nhãn cảnh báo Clickbait | **✅ PASS** | `0.36 ms` | Tạo đúng cảnh báo dự đoán từ mô tả (>30 ký tự) và cảnh báo giật gân (Clickbait) khi chỉ có tiêu đề |
-| `TC-M3-09` | Suite 4: Module 3 (Content) | `R-BE-04 / Parser` | Parser tập trung gemini_parser.py xử lý TIÊU ĐỀ, bullets & nhãn CẢNH BÁO giật tít | **✅ PASS** | `0.02 ms` | Bóc tách chính xác TIÊU ĐỀ, 3 gạch đầu dòng và trường CẢNH BÁO (tự động lọc bỏ CẢNH BÁO: KHÔNG) |
-| `TC-M3-10` | Suite 4: Module 3 (Content) | `FR3.1 / Clickbait` | Nhận diện Giật tít, Đánh tráo khái niệm, Tin đồn thất thiệt & Bộ trang test cục bộ | **✅ PASS** | `530.18 ms` | Phát hiện chính xác 3 nhóm giật tít/đánh tráo khái niệm, 0% cảnh báo giả trên bài trung thực; kiểm chứng 7 trang test_pages/*.html |
-| `TC-M4-01` | Suite 5: Module 4 (RAG) | `FR4.1` | Chia nhỏ văn bản (chunk_text: 512 tokens, 51 tokens overlap ~10%) | **✅ PASS** | `0.24 ms` | Văn bản 1,200 từ được chia thành 3 chunks (512, 512, 278 từ) với đúng 51 từ gối nhau (~10% overlap) |
-| `TC-M4-02` | Suite 5: Module 4 (RAG) | `FR4.1` | Tạo Embedding 384-dim chuẩn hóa L2=1.0 & lưu trữ persistent vào ChromaDB | **✅ PASS** | `689.32 ms` | Đã lưu vào ChromaDB (số chiều=384, chuẩn L2=1.00000, tổng số chunk=1) |
-| `TC-M4-03` | Suite 5: Module 4 (RAG) | `FR4.2` | Truy vấn ngữ nghĩa (Semantic Search) & lọc theo URL nguồn | **✅ PASS** | `26.96 ms` | Tìm kiếm ngữ nghĩa trả về đúng chunk theo bộ lọc URL với điểm liên quan score=0.4609 thuộc [0, 1] |
-| `TC-M4-04` | Suite 5: Module 4 (RAG) | `FR4.3` | Streaming câu trả lời RAG bất đồng bộ, lọc dấu * & kiểm soát max_output_chars | **✅ PASS** | `2.93 ms` | Streaming câu trả lời RAG thành công, đã lọc sạch ký tự '*': 'HoverAI dùng all-MiniLM-L6-v2 và cơ sở dữ liệu ChromaDB cục bộ.' |
-| `TC-M5-01` | Suite 6: Module 5 (Knowledge) | `FR5.1` | Lưu trữ phiên làm việc cục bộ, Upsert theo URL & cắt Quota 100 phiên | **✅ PASS** | `1.34 ms` | Xác nhận hàng đợi ghi tuần tự (khai báo tại config.js theo R-FE-04), tự động xóa trường legacy, upsert chống trùng URL và cắt đúng 100 phiên mới nhất |
-| `TC-M5-02` | Suite 6: Module 5 (Knowledge) | `FR5.2` | Giao diện Dashboard Options Page: Tìm kiếm, Bộ lọc, Thống kê, Export JSON & Multi-Provider LLM | **✅ PASS** | `23.86 ms` | Xác nhận đầy đủ 16 thành phần Dashboard UI, bộ lọc loại/ngày, xuất JSON và cấu hình Multi-Provider LLM BYOK |
-| `TC-E2E-01` | Suite 7: E2E HTTP Routes | `Core` | GET / và GET /api/health trả về trạng thái hệ thống chuẩn | **✅ PASS** | `0.54 ms` | GET / -> success=True, GET /api/health -> status='healthy', version='1.0.0' |
-| `TC-E2E-02` | Suite 7: E2E HTTP Routes | `FR2.1` | POST /api/check-url-safety (200 OK & 422 Schema Validation) | **✅ PASS** | `0.41 ms` | POST /api/check-url-safety: 200 OK với URL hợp lệ; chặn 422 ValidationError với URL sai cú pháp |
-| `TC-E2E-03` | Suite 7: E2E HTTP Routes | `FR2.2` | POST /api/check-phishing (200 OK & 422 Validation) | **✅ PASS** | `0.60 ms` | POST /api/check-phishing: 200 OK (cả mẫu an toàn & lừa đảo) và chặn 422 khi anchor_text rỗng |
-| `TC-E2E-04` | Suite 7: E2E HTTP Routes | `FR3.1` | POST /api/extract-content điều phối & tóm tắt bài viết | **✅ PASS** | `3.69 ms` | POST /api/extract-content: 200 OK trả về đầy đủ ContentExtractionResponse |
-| `TC-E2E-05` | Suite 7: E2E HTTP Routes | `FR3.1` | POST /api/extract-content-from-html (200 OK & 422 Bot Challenge) | **✅ PASS** | `3.57 ms` | POST /api/extract-content-from-html: 200 OK với DOM hợp lệ, 422 với Cloudflare challenge |
-| `TC-E2E-06` | Suite 7: E2E HTTP Routes | `FR3.2` | POST /api/extract-product trích xuất trực tiếp sản phẩm | **✅ PASS** | `0.82 ms` | POST /api/extract-product: 200 OK trả về đúng ProductExtractionResponse |
-| `TC-E2E-07` | Suite 7: E2E HTTP Routes | `FR3.4` | POST /api/summarize-from-metadata trả về cảnh báo dự đoán | **✅ PASS** | `0.40 ms` | POST /api/summarize-from-metadata: 200 OK kèm cảnh báo dự đoán clickbait |
-| `TC-E2E-08` | Suite 7: E2E HTTP Routes | `BYOK / Clickbait` | Điều phối E2E Multi-Provider LLM & phát hiện bài báo đánh tráo khái niệm | **✅ PASS** | `3.51 ms` | Xác nhận điều phối E2E đa mô hình (llm_provider/llm_model/llm_base_url) + gắn cờ is_clickbait & clickbait_warning |
-| `TC-E2E-09` | Suite 7: E2E HTTP Routes | `FR4.1-FR4.3` | Chuỗi E2E RAG: /api/rag/add-documents -> /api/rag/query -> /api/rag/ask (SSE) | **✅ PASS** | `25.71 ms` | Hoàn tất chuỗi E2E RAG: /api/rag/add-documents -> /api/rag/query -> /api/rag/ask (SSE format chuẩn) |
-| `TC-E2E-10` | Suite 7: E2E HTTP Routes | `Security / CORS` | Kiểm tra CORS Regex cho phép Chrome Extension & chặn Origin lạ | **✅ PASS** | `0.34 ms` | CORS Regex cho phép chính xác chrome-extension://[a-p]{32} và localhost, chặn mọi Origin bên ngoài |
+| `TC-M2-05` | Suite 3: Module 2 (Security) | `FR2.2` | Chấp nhận cùng tên miền và subdomain hợp lệ | **✅ PASS** | `0.14 ms` | Xác nhận chính xác 4 trường hợp cùng domain gốc và subdomain hợp lệ |
+| `TC-M2-06` | Suite 3: Module 2 (Security) | `FR2.2` | Ánh xạ hai chiều toàn bộ 9 cặp KNOWN_ALIASES (youtu.be, fb.com, x.com...) | **✅ PASS** | `1.03 ms` | Kiểm tra 2 chiều thành công cho toàn bộ 9 cặp alias tên miền |
+| `TC-M2-07` | Suite 3: Module 2 (Security) | `FR2.2` | Xử lý tên miền hậu tố kép (co.uk, co.jp, com.au...) | **✅ PASS** | `0.09 ms` | Xử lý chính xác các tên miền hậu tố kép (.co.uk, .co.jp, .com.au, .com.br, .co.in) |
+| `TC-M2-08` | Suite 3: Module 2 (Security) | `FR2.2` | Phát hiện 100% link giả mạo tên miền (Typosquatting / Prefix / Subdomain Attack) | **✅ PASS** | `0.10 ms` | Phát hiện 100% (4/4) mẫu giả mạo tên miền (prefix spoofing, subdomain takeover, typosquatting) |
+| `TC-M3-01` | Suite 4: Module 3 (Content) | `Classifier` | Phân loại chính xác URL Video (13 nền tảng & 5 đuôi media) | **✅ PASS** | `0.15 ms` | Phân loại đúng 8/8 URL nền tảng video & file media thành ContentType.VIDEO |
+| `TC-M3-02` | Suite 4: Module 3 (Content) | `Classifier` | Phân loại trang Sản phẩm (Path, E-commerce heuristic, JSON-LD) vs Bài viết | **✅ PASS** | `10.06 ms` | Nhận diện đúng 5 URL sản phẩm + JSON-LD HTML; loại trừ đúng 4 trang tìm kiếm/giỏ hàng/bài báo |
+| `TC-M3-03` | Suite 4: Module 3 (Content) | `FR3.1` | Trích xuất bài báo chuẩn bằng Trafilatura & loại bỏ boilerplate | **✅ PASS** | `30.98 ms` | Trích xuất thành công qua trafilatura (573 ký tự), tiêu đề='Trí tuệ nhân tạo tạo sinh bùng nổ năm 2026' |
+| `TC-M3-04` | Suite 4: Module 3 (Content) | `FR3.1` | Chuỗi fallback tự động: Trafilatura -> Newspaper3k -> Jina Reader | **✅ PASS** | `34.49 ms` | Chuỗi fallback tự động hoạt động đúng: Trafilatura -> Newspaper3k -> Jina Reader |
+| `TC-M3-05` | Suite 4: Module 3 (Content) | `FR3.1` | Phát hiện và chặn HTML_EMPTY, SOURCE_BOT_CHALLENGE (Cloudflare) & HTML_TOO_LARGE | **✅ PASS** | `1.45 ms` | Bắt chính xác cả 3 ngoại lệ: HTML_EMPTY, SOURCE_BOT_CHALLENGE (Cloudflare), và HTML_TOO_LARGE |
+| `TC-M3-06` | Suite 4: Module 3 (Content) | `FR3.2` | Trích xuất Sản phẩm 5 lớp (JSON-LD, OG, Microdata, H1/Title, SPA) & Format tiền tệ | **✅ PASS** | `5.66 ms` | Kiểm chứng thành công cả 5 lớp trích xuất Sản phẩm (JSON-LD, OpenGraph, Microdata, H1/Title, SPA) & format tiền tệ (₫, $) |
+| `TC-M3-07` | Suite 4: Module 3 (Content) | `FR3.3` | Bóc tách YouTube ID (5 định dạng) & tải song song Transcript + oEmbed | **✅ PASS** | `6.13 ms` | Bóc tách đúng ID 11 ký tự cho cả 5 định dạng URL YouTube + tải song song oEmbed & Transcript |
+| `TC-M3-08` | Suite 4: Module 3 (Content) | `FR3.4` | Tóm tắt dự đoán từ Metadata kèm nhãn cảnh báo Clickbait | **✅ PASS** | `3.07 ms` | Tạo đúng cảnh báo dự đoán từ mô tả (>30 ký tự) và cảnh báo giật gân (Clickbait) khi chỉ có tiêu đề |
+| `TC-M3-09` | Suite 4: Module 3 (Content) | `R-BE-04 / Parser` | Parser tập trung gemini_parser.py xử lý TIÊU ĐỀ, bullets & nhãn CẢNH BÁO giật tít | **✅ PASS** | `0.04 ms` | Bóc tách chính xác TIÊU ĐỀ, 3 gạch đầu dòng và trường CẢNH BÁO (tự động lọc bỏ CẢNH BÁO: KHÔNG) |
+| `TC-M3-10` | Suite 4: Module 3 (Content) | `FR3.1 / Clickbait` | Nhận diện Giật tít, Đánh tráo khái niệm, Tin đồn thất thiệt & Bộ trang test cục bộ | **✅ PASS** | `139.05 ms` | Phát hiện chính xác 3 nhóm giật tít/đánh tráo khái niệm, 0% cảnh báo giả trên bài trung thực; kiểm chứng 7 trang test_pages/*.html |
+| `TC-M4-01` | Suite 5: Module 4 (RAG) | `FR4.1` | Chia nhỏ văn bản (chunk_text: 512 tokens, 51 tokens overlap ~10%) | **✅ PASS** | `0.34 ms` | Văn bản 1,200 từ được chia thành 3 chunks (512, 512, 278 từ) với đúng 51 từ gối nhau (~10% overlap) |
+| `TC-M4-02` | Suite 5: Module 4 (RAG) | `FR4.1` | Tạo Embedding 384-dim chuẩn hóa L2=1.0 & lưu trữ persistent vào ChromaDB | **✅ PASS** | `723.54 ms` | Đã lưu vào ChromaDB (số chiều=384, chuẩn L2=1.00000, tổng số chunk=1) |
+| `TC-M4-03` | Suite 5: Module 4 (RAG) | `FR4.2` | Truy vấn ngữ nghĩa (Semantic Search) & lọc theo URL nguồn | **✅ PASS** | `68.51 ms` | Tìm kiếm ngữ nghĩa trả về đúng chunk theo bộ lọc URL với điểm liên quan score=0.6068 thuộc [0, 1] |
+| `TC-M4-04` | Suite 5: Module 4 (RAG) | `FR4.3` | Streaming câu trả lời RAG bất đồng bộ, lọc dấu * & kiểm soát max_output_chars | **✅ PASS** | `52.53 ms` | Streaming câu trả lời RAG thành công, đã lọc sạch ký tự '*': 'HoverAI dùng all-MiniLM-L6-v2 và cơ sở dữ liệu ChromaDB cục bộ.' |
+| `TC-M5-01` | Suite 6: Module 5 (Knowledge) | `FR5.1` | Lưu trữ phiên làm việc cục bộ, Upsert theo URL & cắt Quota 100 phiên | **✅ PASS** | `3.87 ms` | Xác nhận hàng đợi ghi tuần tự (khai báo tại config.js theo R-FE-04), tự động xóa trường legacy, upsert chống trùng URL và cắt đúng 100 phiên mới nhất |
+| `TC-M5-02` | Suite 6: Module 5 (Knowledge) | `FR5.2` | Giao diện Dashboard Options Page: Tìm kiếm, Bộ lọc, Thống kê, Export JSON & Multi-Provider LLM | **✅ PASS** | `2.56 ms` | Xác nhận đầy đủ 16 thành phần Dashboard UI, bộ lọc loại/ngày, xuất JSON và cấu hình Multi-Provider LLM BYOK |
+| `TC-E2E-01` | Suite 7: E2E HTTP Routes | `Core` | GET / và GET /api/health trả về trạng thái hệ thống chuẩn | **✅ PASS** | `69.51 ms` | GET / -> success=True, GET /api/health -> status='healthy', version='1.0.0' |
+| `TC-E2E-02` | Suite 7: E2E HTTP Routes | `FR2.1` | POST /api/check-url-safety (200 OK & 422 Schema Validation) | **✅ PASS** | `8.40 ms` | POST /api/check-url-safety: 200 OK với URL hợp lệ; chặn 422 ValidationError với URL sai cú pháp |
+| `TC-E2E-03` | Suite 7: E2E HTTP Routes | `FR2.2` | POST /api/check-phishing (200 OK & 422 Validation) | **✅ PASS** | `2.73 ms` | POST /api/check-phishing: 200 OK (cả mẫu an toàn & lừa đảo) và chặn 422 khi anchor_text rỗng |
+| `TC-E2E-04` | Suite 7: E2E HTTP Routes | `FR3.1` | POST /api/extract-content điều phối & tóm tắt bài viết | **✅ PASS** | `18.14 ms` | POST /api/extract-content: 200 OK trả về đầy đủ ContentExtractionResponse |
+| `TC-E2E-05` | Suite 7: E2E HTTP Routes | `FR3.1` | POST /api/extract-content-from-html (200 OK & 422 Bot Challenge) | **✅ PASS** | `20.92 ms` | POST /api/extract-content-from-html: 200 OK với DOM hợp lệ, 422 với Cloudflare challenge |
+| `TC-E2E-06` | Suite 7: E2E HTTP Routes | `FR3.2` | POST /api/extract-product trích xuất trực tiếp sản phẩm | **✅ PASS** | `5.21 ms` | POST /api/extract-product: 200 OK trả về đúng ProductExtractionResponse |
+| `TC-E2E-07` | Suite 7: E2E HTTP Routes | `FR3.4` | POST /api/summarize-from-metadata trả về cảnh báo dự đoán | **✅ PASS** | `2.65 ms` | POST /api/summarize-from-metadata: 200 OK kèm cảnh báo dự đoán clickbait |
+| `TC-E2E-08` | Suite 7: E2E HTTP Routes | `BYOK / Clickbait` | Điều phối E2E Multi-Provider LLM & phát hiện bài báo đánh tráo khái niệm | **✅ PASS** | `17.51 ms` | Xác nhận điều phối E2E đa mô hình (llm_provider/llm_model/llm_base_url) + gắn cờ is_clickbait & clickbait_warning |
+| `TC-E2E-09` | Suite 7: E2E HTTP Routes | `FR4.1-FR4.3` | Chuỗi E2E RAG: /api/rag/add-documents -> /api/rag/query -> /api/rag/ask (SSE) | **✅ PASS** | `147.52 ms` | Hoàn tất chuỗi E2E RAG: /api/rag/add-documents -> /api/rag/query -> /api/rag/ask (SSE format chuẩn) |
+| `TC-E2E-10` | Suite 7: E2E HTTP Routes | `Security / CORS` | Kiểm tra CORS Regex cho phép Chrome Extension & chặn Origin lạ | **✅ PASS** | `0.75 ms` | CORS Regex cho phép chính xác chrome-extension://[a-p]{32} và localhost, chặn mọi Origin bên ngoài |
 
 ---
 
 ## 6. Kết quả Thực thi Benchmark (Benchmark Execution Results)
 
-> **Cấu hình đo:** Python `3.14.4` trên `Windows 11 (AMD64)`
-> **Chế độ Embedding:** `all-MiniLM-L6-v2 (384-dim Sandbox Fallback)` (Cold Start: `0.5 ms`)
-> **Bộ nhớ Python cấp phát thêm (tracemalloc):** Current `15,956.34 KB` · Peak `30,022.40 KB`
+> **Cấu hình đo:** Python `3.11.1` trên `Windows 10 (AMD64)`
+> **Chế độ Embedding:** `sentence-transformers/all-MiniLM-L6-v2 (Real Local Model)` (Cold Start: `22266.69 ms`)
+> **Bộ nhớ Python cấp phát thêm (tracemalloc):** Current `16,701.76 KB` · Peak `17,852.57 KB`
 
 | Mã BM | Thành phần Đo lường | Số mẫu ($N$) | Mean | Median (P50) | P95 | P99 | Min | Max | Thông lượng (Throughput) |
 |-------|---------------------|--------------|------|--------------|-----|-----|-----|-----|--------------------------|
-| `BM-01` | Anti-Phishing Detector (`check_phishing`) | `10,000` | `20.335 us` | `23.5 us` | `27.2 us` | `41.6 us` | `0.4 us` | `243.4 us` | `49,176.7 ops/s` |
-| `BM-02` | Safe Browsing TTLCache Hit (`check_url_with_safe_browsing`) | `5,000` | `1.849 us` | `1.6 us` | `1.7 us` | `2.9 us` | `1.5 us` | `585.4 us` | `540,756.8 ops/s` |
-| `BM-03A` | Content Classifier — URL-only Heuristic | `5,000` | `25.188 us` | `19.7 us` | `36.6 us` | `72.8 us` | `14.3 us` | `261.3 us` | `39,701.9 ops/s` |
-| `BM-03B` | Content Classifier — HTML JSON-LD Parse | `1,000` | `347.579 us` | `323.6 us` | `490.9 us` | `672.8 us` | `298.2 us` | `1787.4 us` | `2,877.0 ops/s` |
-| `BM-04T-5KB` | Trafilatura Article Extractor (4.8 KB HTML) | `10` | `8.218 ms` | `8.102 ms` | `8.52 ms` | `8.52 ms` | `7.756 ms` | `9.441 ms` | `121.7 ops/s` |
-| `BM-04N-5KB` | Newspaper3k Article Extractor (4.8 KB HTML) | `10` | `9.004 ms` | `8.05 ms` | `8.282 ms` | `8.282 ms` | `7.848 ms` | `17.44 ms` | `111.1 ops/s` |
-| `BM-04T-50KB` | Trafilatura Article Extractor (49.9 KB HTML) | `10` | `50.472 ms` | `50.121 ms` | `53.308 ms` | `53.308 ms` | `48.355 ms` | `54.054 ms` | `19.8 ops/s` |
-| `BM-04N-50KB` | Newspaper3k Article Extractor (49.9 KB HTML) | `10` | `40.656 ms` | `40.265 ms` | `41.979 ms` | `41.979 ms` | `38.406 ms` | `43.61 ms` | `24.6 ops/s` |
-| `BM-04T-250KB` | Trafilatura Article Extractor (249.7 KB HTML) | `10` | `238.09 ms` | `233.399 ms` | `251.285 ms` | `251.285 ms` | `226.195 ms` | `266.181 ms` | `4.2 ops/s` |
-| `BM-04N-250KB` | Newspaper3k Article Extractor (249.7 KB HTML) | `10` | `187.859 ms` | `186.119 ms` | `190.584 ms` | `190.584 ms` | `178.842 ms` | `211.155 ms` | `5.3 ops/s` |
-| `BM-05` | Product 4-Layer HTML Extractor (`extract_product_from_html`) | `50` | `38.633 ms` | `37.668 ms` | `41.352 ms` | `49.59 ms` | `36.146 ms` | `53.301 ms` | `25.9 ops/s` |
-| `BM-06A` | Gemini Parser (`parse_title_and_bullets`) | `10,000` | `16.406 us` | `15.8 us` | `17.4 us` | `27.1 us` | `15.4 us` | `226.1 us` | `60,954.8 ops/s` |
-| `BM-06B` | Clickbait & Concept-Swap Detector (`detect_headline_manipulation`) | `10,000` | `22.741 us` | `21.8 us` | `24.4 us` | `40.3 us` | `21.1 us` | `1626.1 us` | `43,973.4 ops/s` |
-| `BM-07-500w` | RAG Text Chunker (500 words -> 1 chunk) | `500` | `0.118 ms` | `0.111 ms` | `0.124 ms` | `0.218 ms` | `0.109 ms` | `1.318 ms` | `8,494.0 ops/s` |
-| `BM-07-2000w` | RAG Text Chunker (2,000 words -> 5 chunks) | `500` | `0.442 ms` | `0.43 ms` | `0.517 ms` | `0.593 ms` | `0.423 ms` | `1.002 ms` | `2,259.9 ops/s` |
-| `BM-07-10000w` | RAG Text Chunker (10,000 words -> 22 chunks) | `500` | `2.235 ms` | `2.153 ms` | `2.598 ms` | `2.841 ms` | `2.096 ms` | `3.655 ms` | `447.4 ops/s` |
-| `BM-08-B1` | Local Embedding Encode (Batch = 1 chunk, 384-dim) | `10` | `25.174 ms` | `24.554 ms` | `26.768 ms` | `26.768 ms` | `24.158 ms` | `27.532 ms` | `39.7 ops/s` |
-| `BM-08-B5` | Local Embedding Encode (Batch = 5 chunks, 384-dim) | `10` | `127.855 ms` | `128.138 ms` | `130.08 ms` | `130.08 ms` | `124.074 ms` | `131.424 ms` | `7.8 ops/s` |
-| `BM-08-B20` | Local Embedding Encode (Batch = 20 chunks, 384-dim) | `10` | `563.1 ms` | `521.094 ms` | `656.273 ms` | `656.273 ms` | `510.015 ms` | `695.888 ms` | `1.8 ops/s` |
-| `BM-09A` | ChromaDB Persistent Upsert (1 chunk) | `40` | `22.971 ms` | `22.65 ms` | `27.84 ms` | `29.263 ms` | `18.759 ms` | `30.551 ms` | `43.5 ops/s` |
-| `BM-09B` | ChromaDB Vector Search Top-3 (Unfiltered) | `40` | `2.049 ms` | `1.984 ms` | `2.377 ms` | `2.395 ms` | `1.895 ms` | `2.555 ms` | `488.0 ops/s` |
-| `BM-09C` | ChromaDB Vector Search Top-3 (URL Filtered) | `40` | `2.185 ms` | `2.105 ms` | `2.499 ms` | `2.521 ms` | `1.896 ms` | `2.611 ms` | `457.7 ops/s` |
-| `BM-10A` | Route Handler: `GET /api/health` | `200` | `0.515 ms` | `0.504 ms` | `0.628 ms` | `0.752 ms` | `0.441 ms` | `0.812 ms` | `1,942.3 ops/s` |
-| `BM-10B` | Route Handler: `POST /api/check-phishing` | `200` | `0.594 ms` | `0.571 ms` | `0.709 ms` | `0.923 ms` | `0.523 ms` | `0.966 ms` | `1,683.1 ops/s` |
-| `BM-10C` | Route Handler: `POST /api/check-url-safety` (Cache Hit) | `200` | `0.706 ms` | `0.485 ms` | `0.636 ms` | `0.951 ms` | `0.457 ms` | `37.772 ms` | `1,415.6 ops/s` |
-| `BM-10D` | Route Handler: `POST /api/rag/query` (Full E2E Embedding + ChromaDB) | `50` | `3.662 ms` | `3.598 ms` | `4.207 ms` | `4.272 ms` | `3.206 ms` | `5.121 ms` | `273.1 ops/s` |
+| `BM-01` | Anti-Phishing Detector (`check_phishing`) | `10,000` | `30.287 us` | `30.8 us` | `60.7 us` | `76.1 us` | `0.9 us` | `684.7 us` | `33,017.3 ops/s` |
+| `BM-02` | Safe Browsing TTLCache Hit (`check_url_with_safe_browsing`) | `5,000` | `5.403 us` | `5.4 us` | `6.1 us` | `14.0 us` | `2.6 us` | `816.1 us` | `185,098.8 ops/s` |
+| `BM-03A` | Content Classifier — URL-only Heuristic | `5,000` | `46.044 us` | `34.8 us` | `72.6 us` | `121.2 us` | `21.5 us` | `390.2 us` | `21,718.3 ops/s` |
+| `BM-03B` | Content Classifier — HTML JSON-LD Parse | `1,000` | `764.938 us` | `718.8 us` | `1040.7 us` | `1290.7 us` | `592.7 us` | `3142.0 us` | `1,307.3 ops/s` |
+| `BM-04T-5KB` | Trafilatura Article Extractor (4.8 KB HTML) | `10` | `26.567 ms` | `24.398 ms` | `31.037 ms` | `31.037 ms` | `22.235 ms` | `39.076 ms` | `37.6 ops/s` |
+| `BM-04N-5KB` | Newspaper3k Article Extractor (4.8 KB HTML) | `10` | `27.132 ms` | `19.88 ms` | `28.248 ms` | `28.248 ms` | `15.992 ms` | `78.742 ms` | `36.9 ops/s` |
+| `BM-04T-50KB` | Trafilatura Article Extractor (49.9 KB HTML) | `10` | `194.138 ms` | `189.847 ms` | `213.43 ms` | `213.43 ms` | `168.357 ms` | `219.61 ms` | `5.2 ops/s` |
+| `BM-04N-50KB` | Newspaper3k Article Extractor (49.9 KB HTML) | `10` | `100.308 ms` | `94.224 ms` | `107.38 ms` | `107.38 ms` | `84.102 ms` | `144.449 ms` | `10.0 ops/s` |
+| `BM-04T-250KB` | Trafilatura Article Extractor (249.7 KB HTML) | `10` | `891.258 ms` | `825.155 ms` | `995.38 ms` | `995.38 ms` | `792.044 ms` | `1113.747 ms` | `1.1 ops/s` |
+| `BM-04N-250KB` | Newspaper3k Article Extractor (249.7 KB HTML) | `10` | `420.548 ms` | `414.842 ms` | `442.125 ms` | `442.125 ms` | `387.368 ms` | `475.899 ms` | `2.4 ops/s` |
+| `BM-05` | Product 4-Layer HTML Extractor (`extract_product_from_html`) | `50` | `94.876 ms` | `92.939 ms` | `113.809 ms` | `117.802 ms` | `79.459 ms` | `119.034 ms` | `10.5 ops/s` |
+| `BM-06A` | Gemini Parser (`parse_title_and_bullets`) | `10,000` | `63.294 us` | `52.1 us` | `97.8 us` | `126.0 us` | `40.2 us` | `42450.8 us` | `15,799.3 ops/s` |
+| `BM-06B` | Clickbait & Concept-Swap Detector (`detect_headline_manipulation`) | `10,000` | `53.944 us` | `46.5 us` | `90.8 us` | `122.5 us` | `35.9 us` | `1221.9 us` | `18,537.9 ops/s` |
+| `BM-07-500w` | RAG Text Chunker (500 words -> 1 chunk) | `500` | `0.345 ms` | `0.298 ms` | `0.511 ms` | `0.715 ms` | `0.233 ms` | `2.523 ms` | `2,900.7 ops/s` |
+| `BM-07-2000w` | RAG Text Chunker (2,000 words -> 5 chunks) | `500` | `1.102 ms` | `0.95 ms` | `1.928 ms` | `2.313 ms` | `0.772 ms` | `2.862 ms` | `907.4 ops/s` |
+| `BM-07-10000w` | RAG Text Chunker (10,000 words -> 22 chunks) | `500` | `5.601 ms` | `5.239 ms` | `8.123 ms` | `11.455 ms` | `3.829 ms` | `44.758 ms` | `178.5 ops/s` |
+| `BM-08-B1` | Local Embedding Encode (Batch = 1 chunk, 384-dim) | `10` | `84.422 ms` | `78.996 ms` | `107.935 ms` | `107.935 ms` | `62.615 ms` | `112.49 ms` | `11.8 ops/s` |
+| `BM-08-B5` | Local Embedding Encode (Batch = 5 chunks, 384-dim) | `10` | `301.124 ms` | `273.656 ms` | `365.605 ms` | `365.605 ms` | `235.79 ms` | `378.079 ms` | `3.3 ops/s` |
+| `BM-08-B20` | Local Embedding Encode (Batch = 20 chunks, 384-dim) | `10` | `969.11 ms` | `968.148 ms` | `1002.912 ms` | `1002.912 ms` | `925.826 ms` | `1008.126 ms` | `1.0 ops/s` |
+| `BM-09A` | ChromaDB Persistent Upsert (1 chunk) | `40` | `7.786 ms` | `7.686 ms` | `9.104 ms` | `9.296 ms` | `6.393 ms` | `9.863 ms` | `128.4 ops/s` |
+| `BM-09B` | ChromaDB Vector Search Top-3 (Unfiltered) | `40` | `27.831 ms` | `27.649 ms` | `31.594 ms` | `36.447 ms` | `23.323 ms` | `37.706 ms` | `35.9 ops/s` |
+| `BM-09C` | ChromaDB Vector Search Top-3 (URL Filtered) | `40` | `8.85 ms` | `8.686 ms` | `10.881 ms` | `11.159 ms` | `7.027 ms` | `11.96 ms` | `113.0 ops/s` |
+| `BM-10A` | Route Handler: `GET /api/health` | `200` | `1.472 ms` | `1.353 ms` | `2.22 ms` | `2.869 ms` | `1.155 ms` | `3.351 ms` | `679.5 ops/s` |
+| `BM-10B` | Route Handler: `POST /api/check-phishing` | `200` | `1.532 ms` | `1.437 ms` | `2.234 ms` | `2.955 ms` | `1.206 ms` | `3.401 ms` | `652.8 ops/s` |
+| `BM-10C` | Route Handler: `POST /api/check-url-safety` (Cache Hit) | `200` | `1.835 ms` | `1.59 ms` | `2.924 ms` | `3.536 ms` | `1.2 ms` | `4.338 ms` | `545.0 ops/s` |
+| `BM-10D` | Route Handler: `POST /api/rag/query` (Full E2E Embedding + ChromaDB) | `50` | `82.056 ms` | `81.383 ms` | `90.337 ms` | `101.207 ms` | `55.328 ms` | `104.164 ms` | `12.2 ops/s` |
 
 ---
 
@@ -297,15 +297,15 @@ flowchart LR
 ### 7.1 Đánh giá tổng quan theo từng tầng
 
 1. **Tầng An ninh mạng (`Module 2 — Phishing & Safe Browsing Cache`):**
-   - `check_phishing()` đạt độ trễ trung bình chỉ **`20.335 us`** (P99 `41.6 us`), thông lượng đạt **`49,176.7 ops/s`**.
-   - `TTLCache` trong `url_safety.py` trả kết quả trong **`1.849 us`** khi Cache Hit, nhanh hơn ~100,000 lần so với gọi HTTP ra ngoài Internet (~300–800 ms).
+   - `check_phishing()` đạt độ trễ trung bình chỉ **`30.287 us`** (P99 `76.1 us`), thông lượng đạt **`33,017.3 ops/s`**.
+   - `TTLCache` trong `url_safety.py` trả kết quả trong **`5.403 us`** khi Cache Hit, nhanh hơn ~100,000 lần so với gọi HTTP ra ngoài Internet (~300–800 ms).
 2. **Tầng Phân loại & Trích xuất Nội dung (`Module 3 — Classifier, Trafilatura, Newspaper3k, Product Extractor`):**
-   - Phân loại bằng URL (`detect_content_type`) chỉ tốn **`25.188 us`**. Khi cần parse thêm JSON-LD trong HTML tĩnh, độ trễ là **`347.579 us`**.
-   - Với bài báo 50 KB, `Newspaper3k` (`40.656 ms`) nhanh hơn `Trafilatura` (`50.472 ms`), nhưng `Trafilatura` loại bỏ boilerplate (menu, quảng cáo, chân trang) chính xác hơn. Thiết kế ưu tiên `Trafilatura` (precision mode) rồi mới fallback sang `Newspaper3k` là hoàn toàn tối ưu về chất lượng nội dung.
-   - Bộ trích xuất sản phẩm 4 lớp trên HTML (`extract_product_from_html`) đạt P95 **`41.352 ms`**, đáp ứng tốt mục tiêu phản hồi tức thì khi người dùng Alt+Hover.
+   - Phân loại bằng URL (`detect_content_type`) chỉ tốn **`46.044 us`**. Khi cần parse thêm JSON-LD trong HTML tĩnh, độ trễ là **`764.938 us`**.
+   - Với bài báo 50 KB, `Newspaper3k` (`100.308 ms`) nhanh hơn `Trafilatura` (`194.138 ms`), nhưng `Trafilatura` loại bỏ boilerplate (menu, quảng cáo, chân trang) chính xác hơn. Thiết kế ưu tiên `Trafilatura` (precision mode) rồi mới fallback sang `Newspaper3k` là hoàn toàn tối ưu về chất lượng nội dung.
+   - Bộ trích xuất sản phẩm 4 lớp trên HTML (`extract_product_from_html`) đạt P95 **`113.809 ms`**, đáp ứng tốt mục tiêu phản hồi tức thì khi người dùng Alt+Hover.
 3. **Tầng RAG Cục bộ (`Module 4 — Chunker, Embedding & ChromaDB`):**
-   - `chunk_text()` xử lý tài liệu lớn 10,000 từ (22 chunks) chỉ trong **`2.235 ms`** nhờ tách token khoảng trắng kết hợp bước nhảy `step = 461` (`512 - 51`).
-   - Truy vấn `ChromaDB` (`BM-09C` có lọc `where={"url": url}`) đạt P50 **`2.105 ms`** và P95 **`2.499 ms`**, đảm bảo bước truy xuất ngữ cảnh trước khi gọi Gemini Streaming hầu như không tạo độ trễ cảm nhận được.
+   - `chunk_text()` xử lý tài liệu lớn 10,000 từ (22 chunks) chỉ trong **`5.601 ms`** nhờ tách token khoảng trắng kết hợp bước nhảy `step = 461` (`512 - 51`).
+   - Truy vấn `ChromaDB` (`BM-09C` có lọc `where={"url": url}`) đạt P50 **`8.686 ms`** và P95 **`10.881 ms`**, đảm bảo bước truy xuất ngữ cảnh trước khi gọi Gemini Streaming hầu như không tạo độ trễ cảm nhận được.
 
 ### 7.2 Hướng dẫn Chạy lại Kiểm thử & Benchmark trên CMD
 

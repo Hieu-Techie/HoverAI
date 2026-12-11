@@ -34,17 +34,17 @@
 
 ## 4. Kết quả thực nghiệm (tự động sinh)
 
-**Lần chạy:** `2026-11-18T15:32:28` · `feat/multi-model-config@bdfb183` · Python `3.14.4` · Windows 11 (AMD64) · seed `42` · bootstrap B=`2000`
+**Lần chạy:** `2026-11-19T12:45:38` · `main@f197ddf` · Python `3.11.1` · Windows 10 (AMD64) · seed `42` · bootstrap B=`2000`
 
-**Phiên bản thư viện:** numpy 2.5.4, trafilatura 2.3.1, newspaper3k 0.2.8, beautifulsoup4 4.15.0, chromadb 1.5.9, sentence-transformers 5.7.0, torch 2.15.0, google-genai 3.3.0, fastapi 0.162.5
+**Phiên bản thư viện:** numpy 1.26.4, trafilatura 1.6.1, newspaper3k 0.2.8, beautifulsoup4 4.15.0, chromadb 0.4.17, sentence-transformers 5.7.0, torch 2.13.0, google-genai 2.23.0, fastapi 0.104.1
 
-**Hash dataset:** `clickbait.json`=2f9abe75b685, `corpus.json`=0a742bfafc4b, `phishing.json`=edd68ba0fa4b
+**Hash dataset:** `clickbait.json`=9ae0a6946bff, `corpus.json`=0a742bfafc4b, `phishing.json`=edd68ba0fa4b
 
 **Mặc định hệ thống:** embedding_model=`all-MiniLM-L6-v2`, chunk_size=`512`, chunk_overlap=`51`, top_k=`3`, gemini_model=`gemini-3.5-flash-lite`
 
 # Kết quả
 
-Lần chạy `2026-11-18T15:32:28` · `feat/multi-model-config@bdfb183` · seed 42 · bootstrap B=2000
+Lần chạy `2026-11-19T12:45:38` · `main@f197ddf` · seed 42 · bootstrap B=2000
 
 ## E1 — Anti-phishing (FR2.2) trên dataset có nhãn
 
@@ -142,11 +142,11 @@ Dataset: **72** trang = 8 bài × 3 template × 3 biến thể boilerplate (menu
 
 | Hệ thống | Token-F1 (95% CI) | Precision | Recall | Contamination | Empty rate | Median ms/trang |
 |---|---|---|---|---|---|---|
-| B1 body text | 0.543 [0.523, 0.563] | 0.378 | 1.000 | 1.000 | 0.000 | 0.49 |
-| B2 all <p> | 0.359 [0.301, 0.423] | 0.249 | 0.667 | 0.667 | 0.333 | 0.40 |
-| Trafilatura (production, precision) | 0.968 [0.965, 0.971] | 0.938 | 1.000 | 0.000 | 0.000 | 5.13 |
-| Trafilatura (favor_recall) [ablation] | 0.971 [0.967, 0.974] | 0.944 | 1.000 | 0.000 | 0.000 | 1.44 |
-| Newspaper3k (production fallback) | 0.936 [0.921, 0.949] | 0.885 | 1.000 | 0.035 | 0.000 | 4.17 |
+| B1 body text | 0.543 [0.523, 0.563] | 0.378 | 1.000 | 1.000 | 0.000 | 0.95 |
+| B2 all <p> | 0.359 [0.301, 0.423] | 0.249 | 0.667 | 0.667 | 0.333 | 0.95 |
+| Trafilatura (production, precision) | 0.967 [0.965, 0.970] | 0.937 | 1.000 | 0.000 | 0.000 | 17.72 |
+| Trafilatura (favor_recall) [ablation] | 0.967 [0.965, 0.970] | 0.937 | 1.000 | 0.000 | 0.000 | 3.48 |
+| Newspaper3k (production fallback) | 0.936 [0.921, 0.949] | 0.885 | 1.000 | 0.035 | 0.000 | 8.06 |
 
 **Token-F1 theo template** (độ bền khi cấu trúc HTML thay đổi)
 
@@ -154,8 +154,8 @@ Dataset: **72** trang = 8 bài × 3 template × 3 biến thể boilerplate (menu
 |---|---|---|---|
 | B1 body text | 0.594 | 0.599 | 0.436 |
 | B2 all <p> | 0.622 | 0.000 | 0.453 |
-| Trafilatura (production, precision) | 0.971 | 0.966 | 0.966 |
-| Trafilatura (favor_recall) [ablation] | 0.979 | 0.966 | 0.966 |
+| Trafilatura (production, precision) | 0.970 | 0.966 | 0.966 |
+| Trafilatura (favor_recall) [ablation] | 0.970 | 0.966 | 0.966 |
 | Newspaper3k (production fallback) | 0.966 | 0.966 | 0.875 |
 
 **Kiểm định cặp trên F1 từng trang (so với `Trafilatura (production, precision)`)**
@@ -164,14 +164,14 @@ Dataset: **72** trang = 8 bài × 3 template × 3 biến thể boilerplate (menu
 |---|---|---|---|---|
 | B1 body text | +0.425 | [+0.404, +0.446] | <0.0005 | có ý nghĩa |
 | B2 all <p> | +0.609 | [+0.550, +0.671] | <0.0005 | có ý nghĩa |
-| Trafilatura (favor_recall) [ablation] | -0.003 | [-0.005, -0.001] | <0.0005 | có ý nghĩa |
-| Newspaper3k (production fallback) | +0.032 | [+0.020, +0.046] | <0.0005 | có ý nghĩa |
+| Trafilatura (favor_recall) [ablation] | +0.000 | [+0.000, +0.000] | 1.0000 | không có ý nghĩa |
+| Newspaper3k (production fallback) | +0.031 | [+0.019, +0.046] | <0.0005 | có ý nghĩa |
 
 ## E3 — Semantic retrieval (FR4.1/FR4.2): lexical vs dense vs hybrid
 
 Corpus: **8** bài (4 vi + 4 en, thực thể hư cấu để tránh rò rỉ kiến thức tiền huấn luyện) + **12** đoạn nhiễu song ngữ. **30** truy vấn (16 lexical, 8 paraphrase, 6 cross-lingual). Một chunk là *liên quan* nếu chứa đáp án (so khớp chuẩn hóa). Cửa sổ chunk dùng overlap 10% như hệ thống.
 
-- Dense model `all-MiniLM-L6-v2`: nạp thành công (6087 ms) — **model mặc định của hệ thống**
+- Dense model `all-MiniLM-L6-v2`: nạp thành công (19997 ms) — **model mặc định của hệ thống**
 - Dense model `paraphrase-multilingual-MiniLM-L12-v2`: **không khả dụng** (OSError: We couldn't connect to 'https://huggingface.co' to load the files, and couldn't find them in the cached files.
 Check your internet connectio)
 
@@ -246,7 +246,7 @@ Check your internet connectio)
 
 | Model | Encode truy vấn (ms/câu) | Encode chunk (chunk/s, size=96) |
 |---|---|---|
-| all-MiniLM-L6-v2 | 3.0 | 90.8 |
+| all-MiniLM-L6-v2 | 28.2 | 23.8 |
 
 ## E4 — Production parity: ChromaDB (HNSW) so với cosine chính xác
 
@@ -255,10 +255,44 @@ Check your internet connectio)
 | Số chunk trong ChromaDB | 20 |
 | Top-1 trùng khớp với cosine chính xác | 30/30 (100.0%) |
 | Tập top-3 trùng khớp | 30/30 (100.0%) |
-| Median độ trễ query ChromaDB (ms) | 1.57 |
+| Median độ trễ query ChromaDB (ms) | 1.86 |
 
 Kết luận: nếu tỷ lệ trùng khớp = 100% thì số liệu truy xuất của E3 chuyển giao nguyên vẹn sang đường chạy production (ChromaDB).
 
-_E5/E6 (tóm tắt, RAG end-to-end) chưa chạy — thêm `--llm` để bật (cần `GEMINI_API_KEY`)._
+## E5 — Summarization quality & faithfulness (Gemini thật)
 
-_Tổng thời gian thực nghiệm: 9.0s_
+Hệ thống: prompt `build_article_summary_prompt` + `call_gemini_sync` + `parse_title_and_bullets` (đúng chuỗi của `summarize_article`, chạy đồng bộ). Baseline: **Lead-N** (N từ đầu bài, N = độ dài tóm tắt tham chiếu). Mỗi bài sinh 2 lần. Tham chiếu: tóm tắt tiếng Việt viết tay. Judge: Gemini chấm không cần tham chiếu (1–5) theo faithfulness/coverage/fluency.
+
+| Hệ thống | ROUGE-1 F1 | ROUGE-2 F1 | ROUGE-L F1 | Numeric recall | Unsupported-number rate | Compression |
+|---|---|---|---|---|---|---|
+| Gemini (production prompt) | 0.643 [0.608, 0.678] | 0.438 [0.393, 0.484] | 0.585 [0.540, 0.628] | 0.898 [0.826, 0.960] | 0.043 [0.009, 0.084] | 0.82 |
+| Lead-N baseline | 0.315 [0.163, 0.462] | 0.196 [0.072, 0.328] | 0.297 [0.148, 0.446] | 0.713 [0.600, 0.830] | 0.000 [0.000, 0.000] | 0.59 |
+
+Paired bootstrap (theo bài, n=8): ΔROUGE-L (Gemini − Lead-N) = +0.289, 95% CI [+0.166, +0.404], p = <0.0005
+
+| LLM-judge (1–5) | Faithfulness | Coverage | Fluency | n chấm |
+|---|---|---|---|---|
+| llm | 5.00 [5.00, 5.00] | 4.67 [4.40, 4.87] | 5.00 [5.00, 5.00] | 15 |
+| lead | 5.00 [5.00, 5.00] | 3.62 [3.12, 4.12] | 3.75 [3.25, 4.50] | 8 |
+
+- Tỷ lệ lỗi định dạng/không parse được của hệ thống: 0.0%; judge không parse được: 1
+- Độ nhất quán giữa 2 lần sinh (ROUGE-1): 0.793
+- Median độ trễ Gemini: 3031 ms
+
+## E6 — RAG end-to-end: closed-book vs RAG vs oracle-context (Gemini thật)
+
+24 truy vấn có đáp án số/cụm từ rõ ràng (bỏ nhóm cross-lingual vì đáp án bằng ngôn ngữ khác). Đúng nếu mọi số trong đáp án chuẩn xuất hiện trong câu trả lời (hoặc cụm từ chuẩn hóa nếu không có số). Prompt RAG = `build_rag_ask_prompt` của hệ thống. Thực thể là hư cấu nên closed-book phải thất bại — đây là nhóm đối chứng.
+
+| Điều kiện | Accuracy (95% CI) | Từ chối trả lời |
+|---|---|---|
+| closed_book | 0.083 [0.000, 0.208] | 0/24 |
+| rag_top3 (production) | 0.917 [0.792, 1.000] | 0/24 |
+| oracle_context | 0.875 [0.708, 1.000] | 0/24 |
+
+- McNemar rag_top3 (production) vs closed_book: 20 đúng-hơn / 0 kém-hơn, p = 0.0000
+- McNemar oracle_context vs rag_top3 (production): 1 đúng-hơn / 2 kém-hơn, p = 1.0000
+- Accuracy RAG khi context đã chứa đáp án: 0.917 (n=24); khi context KHÔNG chứa đáp án: 0.000 (n=0) -> độ phủ truy xuất là cận trên của chất lượng sinh.
+
+_Đã dùng 112/150 lời gọi Gemini._
+
+_Tổng thời gian thực nghiệm: 662.4s_

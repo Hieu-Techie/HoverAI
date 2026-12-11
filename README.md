@@ -1,521 +1,265 @@
-# HoverAI - Web Link Analysis & AI Assistant
+# HoverAI — Web Link Analysis & Real-Time Contextual AI Assistant
 
-![Python](https://img.shields.io/badge/Python-3.8+-3776AB?logo=python&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.104+-009688?logo=fastapi&logoColor=white)
-![ChromaDB](https://img.shields.io/badge/ChromaDB-Vector%20DB-FF6B6B?logo=database&logoColor=white)
+![ChromaDB](https://img.shields.io/badge/ChromaDB-0.4+-FF6B6B?logo=database&logoColor=white)
 ![Chrome Extension](https://img.shields.io/badge/Chrome%20Extension-Manifest%20V3-4285F4?logo=google-chrome&logoColor=white)
-![Gemini AI](https://img.shields.io/badge/Gemini%20AI-Powered-FF6F00?logo=google&logoColor=white)
+![LLM](https://img.shields.io/badge/LLM-Multi--Provider%20BYOK%20%7C%20Ollama-FF6F00?logo=google&logoColor=white)
+![Tests](https://img.shields.io/badge/Tests-52%2F52%20PASS-brightgreen)
 ![License](https://img.shields.io/badge/License-MIT-green?logo=opensourceinitiative&logoColor=white)
 
-**HoverAI** - An intelligent web link analysis system powered by AI. Simply hold **Alt + Hover** on any link to get instant security checks, content summaries, and AI-powered insights.
+🌐 **English** | [Vietnamese](README.vi.md)
+
+A Privacy-First / Local-First Chrome Extension (Manifest V3) paired with a local FastAPI backend for pre-click link security checks, clickbait verification, multi-tier content extraction, AI summarization, and real-time Local RAG Q&A via `Alt + Hover`.
 
 ## 📋 Table of Contents
 
-- [Features](#-features)
-- [Overview](#-overview)
-- [Requirements](#-requirements)
-- [Installation](#-installation)
-- [Usage](#-usage)
-- [Architecture](#-architecture)
-- [Tech Stack](#-tech-stack)
-- [Testing](#-testing)
-- [Docker](#-docker)
-- [Project Structure](#-project-structure)
-- [Configuration](#-configuration)
-- [Troubleshooting](#️-troubleshooting)
-- [Security](#-security)
-- [Contributing](#-contributing)
-- [License](#-license)
-- [Contact](#-contact)
-- [Acknowledgments](#-acknowledgments)
+- [✨ Features](#-features)
+- [💻 Requirements](#-requirements)
+- [🚀 Installation](#-installation)
+- [📖 Usage](#-usage)
+- [🧠 Architecture & AI Pipeline](#-architecture--ai-pipeline)
+- [🔌 API Endpoints](#-api-endpoints)
+- [🧪 Quality Assurance](#-quality-assurance)
+- [📊 Current Metrics](#-current-metrics)
+- [📁 Project Structure](#-project-structure)
+- [🛠️ Troubleshooting](#️-troubleshooting)
+- [📚 Documentation](#-documentation)
+- [🤝 Contributing](#-contributing)
+- [📝 License](#-license)
+- [📧 Contact](#-contact)
+- [🌟 Acknowledgments](#-acknowledgments)
 
 ## ✨ Features
 
-- 🖱️ **Alt + Hover Activation** - Trigger analysis by holding Alt and hovering over any link
-- 🛡️ **Security & Phishing Detection** - Google Safe Browsing API + domain mismatch warnings
-- 📄 **Smart Content Extraction** - Trafilatura for articles, meta tags for products, transcripts for videos
-- 🎯 **Intelligent Summarization** - Gemini AI generates smart summaries (with clickbait warnings)
-- 🔊 **Audio Deep Scan** - For videos without transcripts, downloads and analyzes audio with AI
-- 🧠 **Contextual Q&A** - Ask questions about content using RAG with ChromaDB & embeddings
-- 💾 **Knowledge Base** - Saves metadata for analyzed links locally for later review
-- 📊 **Dashboard** - Searchable session metadata, filtered by type (news/video/product)
-- ⚡ **Streaming Responses** - Real-time AI responses that feel natural and interactive
-- 🐳 **Production Ready** - FastAPI async backend, Manifest V3 security standards
-- 🔒 **Privacy-First (BYOK)** - Kiến trúc "Bring Your Own Key". Bạn tự quản lý API Key, không tốn phí duy trì server.
-- 💾 **100% Local Knowledge Base** - Lịch sử được lưu trực tiếp trên trình duyệt (`chrome.storage.local`). Không theo dõi, không Database bên ngoài.
-
-## 🎯 Overview
-
-**HoverAI** is an intelligent web link analysis assistant that enhances your browsing experience. When you hold **Alt and hover over any link**, HoverAI instantly:
-
-1. **Checks Security** - Verifies if the link is safe using Google Safe Browsing API
-2. **Detects Phishing** - Warns if link text domain differs from actual destination
-3. **Extracts & Summarizes** - Intelligently extracts content and generates AI summaries:
-   - **News articles**: Removes clutter, extracts main text
-   - **Product pages**: Extracts prices, specs, ratings via meta tags & JSON-LD
-   - **YouTube videos**: Fetches transcripts or predicts summary from title
-4. **Deep Scans Audio** - For videos without transcripts, downloads and analyzes audio directly with Gemini AI
-5. **Answers Questions** - Ask questions about the content using semantic search (RAG)
-6. **Saves Sessions** - Maintains searchable metadata for analyzed links locally
+- 🖱️ **Pre-Click Trigger & Active-Tab Inspection:** Hold `Alt + Hover` (customizable across 7 modifier modes, `300 ms` debounce, auto-flipping smart positioning) or click the extension icon to analyze the open tab immediately.
+- 🛡️ **Malware & Anti-Phishing Verification:** Fail-closed **Google Safe Browsing API v4** checks (`1h` `TTLCache`) paired with **eTLD+1** domain-mismatch detection aware of 5 multi-part suffixes (`.co.uk`, `.com.au`, `.co.jp`, `.com.br`, `.co.in`) and 9 official alias pairs (`youtu.be` ↔ `youtube.com`, `fb.com` ↔ `facebook.com`, etc.).
+- 🌐 **Browser-First Cookie HTML Fetch:** Prioritizes fetching HTML inside the Chrome Service Worker using the user's browser session and cookies (`8 s` timeout, `2 MB` cap) before backend fallback, and enriches partial Shopee SPA product pages via Shopee's internal JSON API.
+- 📰 **4-Tier Article Extraction & Clickbait Verification:** Cascades through `Trafilatura` → `Newspaper3k` → `Jina Reader` → `Visible DOM Fallback`, combined with a deterministic Vietnamese clickbait and surname-truncation concept-swap verifier (42 surnames, 17 role/action prefixes) and rumor-vs-debunking checks.
+- 🛍️ **Product & Video Pipelines:** Extracts e-commerce product metadata across 5 layers (`JSON-LD` → `OpenGraph` → `Microdata` → `H1/Title/Slug` → `Jina Markdown`) and summarizes videos via YouTube transcripts (`vi`/`en`) or `oEmbed` / OpenGraph metadata predictions.
+- 🧠 **Local RAG & Streaming Q&A:** Chunks extracted content (`512`-word sliding window, `51`-word overlap, SHA-256 IDs), embeds locally on CPU via `all-MiniLM-L6-v2` (384-dim), persists vectors in **ChromaDB**, retrieves top-3 chunks scoped by `where={"url": u}`, and streams tokens over SSE through the `hoverai-rag-chat` port.
+- 🤖 **Multi-Provider BYOK & Local Ollama:** Supports 8 LLM modes (`gemini`, `openai`, `anthropic`, `openrouter`, `groq`, `deepseek`, `ollama` offline, `custom`), keeping API keys strictly isolated inside the Service Worker.
+- 💾 **Local Knowledge Dashboard:** Stores up to `100` URL-upserted sessions in `chrome.storage.local` with keyword search, type/date filtering, JSON export, and shortcut settings.
 
 ## 💻 Requirements
 
-- **Python**: 3.8 or higher
-- **pip**: Package manager
-- **Google Chrome**: Latest version
-- **FFmpeg (Optional but Recommended)**: Required to truncate long videos when using Deep Scan (without it, videos >50MB will be rejected). On Windows, install via `winget install ffmpeg`.
-- **RAM**: Minimum 4GB
-- **Disk Space**: ~2GB for dependencies and models
-- **API Keys**: 
-  - Google Gemini API
-  - Google Safe Browsing API
-
-### Optional
-- **Docker**: For containerized deployment
-- **Docker Compose**: For orchestration
+- Python `3.11+` (`pip`)
+- Google Chrome / Chromium (Manifest V3)
+- `4 GB` RAM minimum (recommended for local `all-MiniLM-L6-v2` inference)
+- PowerShell / Bash
+- Optional / User-Controlled API Keys:
+  - **Google Safe Browsing API Key** (`SAFETY_API_KEY` in `.env`) for live malware lookups (fails closed if unconfigured)
+  - **BYOK LLM Key** configured in the Extension **Options** page (or local **Ollama** offline without cloud API keys)
 
 ## 🚀 Installation
 
-### 1. Clone Repository
+1. Clone the repository
 
 ```powershell
 git clone https://github.com/Hieu-Techie/HoverAI.git
-cd "HoverAI"
+cd HoverAI
 ```
 
-### 2. Backend Setup
+2. Create a virtual environment for the backend
 
-#### Step 1: Create Virtual Environment
 ```powershell
-# Windows
-python -m venv venv
-.\venv\Scripts\Activate.ps1
+python -m venv backend/venv
+```
+
+3. Activate the virtual environment
+
+```powershell
+# Windows (PowerShell)
+.\backend\venv\Scripts\Activate.ps1
 
 # Linux/Mac
-python3 -m venv venv
-source venv/bin/activate
+source backend/venv/bin/activate
 ```
 
-#### Step 2: Install Dependencies
+4. Install dependencies and configure `.env`
+
 ```powershell
 pip install -r backend/requirements.txt
 ```
 
-#### Step 3: Configure Environment Variables
-```powershell
-# Copy template
-copy .env.example .env
+Create `.env` in the repository root from `.env.example` and add your keys if applicable:
 
-# Edit .env and add your API keys
-# HOST=127.0.0.1
-# PORT=8000
-# SAFE_BROWSING_API_KEY=your_api_key_here
+```powershell
+# Windows (PowerShell)
+Copy-Item .env.example .env
+
+# Linux/Mac
+cp .env.example .env
 ```
 
-#### Step 4: Run Backend Server
-```powershell
-cd backend
-uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+```env
+HOST=127.0.0.1
+PORT=8000
+SAFETY_API_KEY=your_safe_browsing_api_key_here
+GEMINI_API_KEY=your_gemini_api_key_here
 ```
 
-✅ Server running at: `http://127.0.0.1:8000`
+5. Load the Chrome Extension (Manifest V3)
 
-### 3. Frontend Setup (Chrome Extension)
-
-#### Step 1: Verify Extension Files
-Ensure you have:
-- `extension/manifest.json`
-- `extension/content.js`
-- `extension/style.css`
-- `extension/background.js`
-
-#### Step 2: Load Extension in Chrome
-1. Open Chrome and navigate to: `chrome://extensions/`
-2. Enable **Developer mode** (toggle in the top right corner)
-3. Click **Load unpacked**
-4. Select the `HoverAI/extension/` folder
-
-#### Step 3: Configure API Key (BYOK)
-1. Right-click the HoverAI extension icon in your browser toolbar
-2. Click **Options**
-3. Enter your **Google Gemini API Key** and click Save
-
-#### Step 4: Verify Installation
-- Open Chrome DevTools (F12) on any webpage
-- Check the Console tab
-- You should see: `"HoverAI Extension loaded!"`
+- Open Chrome and go to `chrome://extensions/`.
+- Enable **Developer mode** (top-right toggle).
+- Click **Load unpacked** and select the `HoverAI/extension/` directory.
 
 ## 📖 Usage
 
-### Quick Start
-
-1. **Ensure backend is running** on `http://localhost:8000`
-2. **Load extension** in Chrome via `chrome://extensions/` (Developer mode)
-3. **Navigate to any webpage**
-4. **Hold Alt key + Hover** over any link
-5. **See instant results**: Security status, summary, and AI insights
-
-### Feature Walkthrough
-
-#### Security Check (< 1.5s)
-- Hover over a link while holding Alt
-- Popup shows green ✅ if safe
-- Shows red ⚠️ if malicious
-- Detects phishing (e.g., "CNN link but goes to Shopee")
-
-#### Content Summary (< 3s)
-- **News articles**: Main text extracted, clutter removed
-- **Products**: Price, specs, ratings auto-extracted
-- **YouTube**: Transcript fetched (if available) or predicted from title (with ⚠️ warning)
-
-#### Deep Scan (Optional)
-- For videos without transcripts, click "🔍 Deep Scan"
-- Backend downloads audio and sends to Gemini AI
-- Get detailed, accurate analysis of what's actually said
-
-#### Ask Questions
-- Type a question in the chat area
-- AI retrieves relevant sections (RAG) and answers based on actual content
-- Responses stream word-by-word for natural interaction
-
-#### Access History
-- Click "Lịch sử ↗" (History) button
-- Open dashboard to see analyzed session metadata
-- Search by keyword and filter by type
-
-## 🏗️ Architecture
-
-```
-┌─────────────────────────────────────────────────────────┐
-│       Chrome Extension (Manifest V3)                    │
-│  ┌──────────────────────────────────────────────────┐   │
-│  │  UI & Local Storage                              │   │
-│  │  - Content Script (Alt+Hover logic)              │   │
-│  │  - Options Page (Dashboard & BYOK config)        │   │
-│  │  - chrome.storage.local (Knowledge Base)         │   │
-│  └──────────────────────────────────────────────────┘   │
-└──────────────────────┬──────────────────────────────────┘
-                       │ HTTPS/HTTP (Gửi URL + API Key)
-                       ▼
-┌─────────────────────────────────────────────────────────┐
-│       FastAPI Backend (Python)                          │
-│  ┌──────────────────────────────────────────────────┐   │
-│  │  Core API Endpoints                              │   │
-│  │  - Health Check                                  │   │
-│  │  - Content Processing                            │   │
-│  │  - Safety Verification                           │   │
-│  └──────────────────────────────────────────────────┘   │
-│  ┌──────────────────────────────────────────────────┐   │
-│  │  AI & RAG Layer                                  │   │
-│  │  - Google Gemini Integration                     │   │
-│  │  - ChromaDB Vector Store                         │   │
-│  │  - Semantic Search                               │   │
-│  └──────────────────────────────────────────────────┘   │
-│  ┌──────────────────────────────────────────────────┐   │
-│  │  External APIs                                   │   │
-│  │  - Google Gemini API                             │   │
-│  │  - Safe Browsing API                             │   │
-│  │  - Trafilatura (Web Scraping)                    │   │
-│  └──────────────────────────────────────────────────┘   │
-└─────────────────────────────────────────────────────────┘
-```
-
-## 📚 Tech Stack
-
-### Backend
-| Component | Technology | Version | Purpose |
-|-----------|-----------|---------|---------|
-| Framework | FastAPI | 0.104.1 | High-performance async web framework |
-| Server | Uvicorn | 0.24.0 | ASGI server |
-| Data Validation | Pydantic | 2.5.0 | Request/response validation |
-| Environment | python-dotenv | 1.0.0 | Environment variable management |
-| **AI/LLM** | google-generativeai | 0.3.0 | Google Gemini API integration |
-| **Vector DB** | ChromaDB | 0.4.17 | Vector storage for RAG |
-| **Embeddings** | sentence-transformers | 2.2.2 | Generate semantic embeddings |
-| **Web Scraping** | trafilatura | 1.6.1 | Extract article text |
-| **Alternative Scraper** | newspaper3k | 0.9.8 | Fallback article extraction |
-| **Video Transcripts** | youtube-transcript-api | 0.6.2 | Fetch YouTube subtitles |
-| **Audio Download** | yt-dlp | 2023.12.30 | Download video/audio streams |
-| **HTTP Client** | requests | 2.31.0 | Synchronous HTTP calls |
-| **Async HTTP** | aiohttp | 3.9.0 | Asynchronous HTTP requests |
-| **RAG Framework** | langchain | 0.0.x | Orchestrate RAG pipeline |
-
-### Frontend
-| Component | Technology | Purpose |
-|-----------|-----------|---------|
-| Extension | Chrome Extension Manifest V3 | Core browser integration |
-| Language | JavaScript (Vanilla) | Logic & Event handling |
-| Styling | CSS3 | UI & Popup design |
-| Runtime | Chrome Browser Engine | Execution environment |
-| Storage | `chrome.storage.local` | Decentralized Knowledge Base |
-
-## 🧪 Testing
-
-### Manual Testing
+1. Start the local FastAPI backend from inside `backend/`:
 
 ```powershell
-# Test backend endpoints
-python -m pytest tests/
-
-# Test extension in Chrome
-# Open DevTools and check console logs
+cd backend
+uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-### Health Checks
+2. Verify the server is running:
+
+- Health check: `http://127.0.0.1:8000/api/health`
+- Swagger UI: `http://127.0.0.1:8000/docs`
+
+3. Open Extension **Options** (`options.html` via right-clicking the HoverAI icon → **Options**) to pick your LLM provider (`gemini`, `openai`, `anthropic`, `openrouter`, `groq`, `deepseek`, `ollama`, or `custom`), set your API key, and customize your hover trigger key.
+4. Hold `Alt + Hover` over any hyperlink for `300 ms` (or click the extension toolbar icon for the active tab) to inspect security status, clickbait warnings, AI summary, and ask follow-up questions via streaming RAG chat.
+5. Visit **Options** to browse up to `100` saved sessions, filter by article/product/video, or export JSON.
+
+## 🧠 Architecture & AI Pipeline
+
+### Client–Server Isolation & BYOK Security
+
+- **Chrome Extension (4-Layer Content Scripts + Service Worker Proxy):** Content scripts injected into webpages (`config` → `utils` → `services` → `views` → `controllers`) never read raw API keys and never call localhost directly. `background.js` enforces an `ALLOWED_API_PATHS` whitelist (7 POST routes) plus a long-lived SSE port (`hoverai-rag-chat`), injecting stored BYOK keys from `chrome.storage.local` right before forwarding requests to `http://127.0.0.1:8000`.
+- **FastAPI Backend (4 Layers & 8 Gateways):** Separates thin routers (`routes/`, 3 routers), Pydantic v2 schemas (`models/`, 6 modules), domain services (`services/`, 7 subpackages), prompt builders (`prompts/`, 4 modules), and external/local adapters (`gateway/`, isolating 100% of external SDKs across 8 gateways: `chroma`, `embedder`, `gemini`, `page`, `reader`, `safebrowsing`, `transcript`, `video`).
+
+### Local Embedding & Vector Store
+
+- **Chunking & Embedding:** Extracted text is split into sliding-window chunks (`512` whitespace tokens, `51`-token overlap, deterministic SHA-256 IDs) and embedded locally on CPU using `sentence-transformers/all-MiniLM-L6-v2` (384-dim).
+- **ChromaDB HNSW Persistence:** Persisted to `backend/chromadb_data` (`RAG_PERSIST_DIR=./chromadb_data`), retrieving top-3 chunks strictly scoped to the target URL (`where={"url": u}`) to prevent cross-page context leakage.
+
+## 🔌 API Endpoints
+
+All `11` HTTP and SSE routes exposed on `http://127.0.0.1:8000`:
+
+| Router | Method & Endpoint | Description |
+|---|---|---|
+| Core | `GET /` | Service status & API metadata |
+| Core | `GET /api/health` | Detailed health probe (`status="healthy"`, `version="1.0.0"`) |
+| Security | `POST /api/check-url-safety` | Safe Browsing API v4 lookup with `1h` `TTLCache` & fail-closed behavior |
+| Security | `POST /api/check-phishing` | Anchor-vs-href eTLD+1 & 9-alias domain mismatch detector |
+| Content | `POST /api/extract-content` | Server fetch + 4-tier article / 5-layer product / video pipeline + summary |
+| Content | `POST /api/extract-content-from-html` | Analyzes browser pre-fetched HTML preserving user session cookies |
+| Content | `POST /api/extract-product` | Direct 5-layer product extraction & Shopee API payload enrichment |
+| Content | `POST /api/summarize-from-metadata` | Predictive video summary & clickbait warning from title/description |
+| RAG | `POST /api/rag/add-documents` | Chunks text, embeds via `all-MiniLM-L6-v2`, and upserts into ChromaDB |
+| RAG | `POST /api/rag/query` | URL-scoped (`where={"url": u}`) or global Top-k semantic retrieval |
+| RAG | `POST /api/rag/ask` | Streaming SSE RAG answer (`ready` → `token` → `done` / `error`) |
+
+## 🧪 Quality Assurance
+
+Run the full automated architecture audit, unit/E2E suite (7 suites, `52` test cases), and real-CPU performance benchmarks:
 
 ```powershell
-# Backend health
-curl http://127.0.0.1:8000/api/health
-
-# Extension console (F12)
-# Should see: "Extension loaded!"
+.\backend\venv\Scripts\python.exe run_test_and_benchmark.py
 ```
 
-## 🐳 Docker
+The report is written to:
+- [TEST_AND_BENCHMARK.md](TEST_AND_BENCHMARK.md)
 
-### Build Image
+Run the reproducible experimental benchmark (`E1–E4` offline, add `--llm` for live Gemini evaluation `E5–E6`):
 
 ```powershell
-docker build -t hoverai:latest .
+.\backend\venv\Scripts\python.exe benchmarks/research/run_research_benchmark.py --llm --offline-models
 ```
 
-### Run Container
+Statistical results are written to:
+- [benchmarks/research/RESEARCH_REPORT.md](benchmarks/research/RESEARCH_REPORT.md)
 
-```powershell
-docker run --rm \
-  -p 8000:8000 \
-  -e SAFE_BROWSING_API_KEY=your_key \
-  hoverai:latest
-```
+## 📊 Current Metrics
 
-### Docker Compose
-
-```powershell
-docker compose up --build
-```
+- **System & Architecture Audit (`run_test_and_benchmark.py`):** `52/52 PASS (0 FAIL)` (`19` architecture rules, `76/76` `.env.example` settings synchronized with `config.py`, `0` violations).
+- **Anti-Phishing (in-scope `n = 83`):** `F1 = 0.81`, `FPR = 0.24` (`57.9%` lower false positive rate vs. exact-host baseline, McNemar `p = 0.0192`).
+- **Clickbait & Concept-Swap (`n = 36`):** `F1 = 1.00`, `Recall = 1.00`, `FPR = 0.00` (`p < 0.0001`).
+- **Article Extraction (`72` HTML pages):** `Token-F1 = 0.967`, `Contamination = 0.000` (median `17.72 ms/page`).
+- **Local RAG & End-to-End QA:** URL-scoped `MRR@10 = 1.000`, `100%` (`30/30`) HNSW parity at `1.86 ms`; Gemini summarization `ROUGE-L = 0.585` (`Faithfulness = 5.00/5.00`); RAG QA accuracy `91.7%` (vs. `8.3%` closed-book control, `p < 0.0001`).
+- **Warm CPU Latency (`all-MiniLM-L6-v2`):** End-to-end HTTP `POST /api/rag/query` achieves `81.38 ms` median (`P95 = 90.34 ms`); URL-filtered Chroma search runs in `8.69 ms` (`3.18x` faster than unfiltered search).
 
 ## 📁 Project Structure
 
 ```text
 HoverAI/
-│
-├── 📄 .env.example                # Environment variables template (API keys, Config)
-├── 📄 .gitignore                  # Git ignore rules
-├── 📄 LICENSE                     # MIT License
-├── 📄 README.md                   # Documentation (this file)
-├── 📄 TASKS.md                    # Module tasks & progress tracker (5 modules)
-│
-├── 📁 backend/                    # Backend services (Python/FastAPI)
-│   ├── 📄 requirements.txt        # Python dependencies
-│   └── 📁 app/
-│       ├── 📄 __init__.py             
-│       ├── 📄 main.py             # FastAPI app entry point, CORS, middleware
-│       ├── 📁 models/             # Pydantic models (data structures & validation)
-│       │   ├── __init__.py
-│       │   ├── core.py            # Base requests/responses
-│       │   ├── security.py        # Security check models
-│       │   ├── content.py         # Shared content models
-│       │   ├── product.py         # Product-specific models
-│       │   └── video.py           # Video-specific models
-│       ├── 📁 routes/             # API endpoints (thin HTTP adapters)
-│       │   ├── security.py        # FR2.1, FR2.2 — Safe Browsing & Anti-phishing
-│       │   ├── content.py         # FR3.1, FR3.2, FR3.3 — Article, Product & Video
-│       │   └── deepscan.py        # FR3.5 — Audio Deep Scan API
-│       └── 📁 services/           # Business logic layer
-│           ├── 📁 core/           # Core shared services (e.g. Gemini Client)
-│           ├── 📁 dispatch/       # Content classification & routing logic
-│           ├── 📁 extractors/     # Data gathering (HTML, audio, video, Jina)
-│           ├── 📁 security/       # URL Safety and Phishing detection logic
-│           └── 📁 summarizers/    # AI processing & summarization modules
-│
-└── 📁 extension/                  # Chrome Extension (Manifest V3)
-    ├── 📄 manifest.json           # Manifest V3 configuration & permissions
-    ├── 📄 background.js           # MV3 service worker — proxies API calls, Deep Scan port
-    ├── 📄 style.css               # Extension popup styling
-    └── 📁 src/                    # Modularized frontend scripts
-        ├── config.js              # State globals, timeouts, constants
-        ├── utils.js               # URL helpers, positioning logic
-        ├── api.js                 # API wrappers, fetch functions
-        ├── ui.js                  # DOM manipulation, result display
-        └── content.js             # Event listeners (hover, chat, Deep Scan)
+|- .env.example                     # Environment template (76 Pydantic settings fields)
+|- .gitignore                       # Excludes .env, venv/, __pycache__, chromadb_data/, logs
+|- LICENSE                          # MIT License (Copyright © 2026 Hieu-Techie)
+|- README.md                        # English documentation (this file)
+|- README.vi.md                     # Vietnamese documentation
+|- run_test_and_benchmark.py        # Automated test suite (52 TCs) & performance benchmark
+|- TEST_AND_BENCHMARK.md            # Generated test & benchmark report
+|- backend/
+|  |- requirements.txt
+|  |- app/
+|     |- config.py                  # Centralized Pydantic BaseSettings
+|     |- main.py                    # FastAPI app, strict CORS regex & router mounting
+|     |- routes/                    # 3 thin HTTP routers (security, content, rag)
+|     |- models/                    # 6 Pydantic v2 schema modules
+|     |- prompts/                   # 4 LLM prompt templates (article, product, video, rag)
+|     |- gateway/                   # 8 isolated adapters for external/local resources
+|     |- services/                  # 7 business logic subpackages (dispatch, extractors, security, rag...)
+|- extension/                       # Chrome Extension Manifest V3
+|  |- manifest.json
+|  |- background.js                 # Service Worker Proxy, route whitelist & SSE port
+|  |- options.html / options.js / options.css
+|  |- style.css
+|  |- src/
+|     |- config.js / utils.js
+|     |- services/                  # backend, page, shop, storage, rag services
+|     |- views/                     # popup_view, result_view
+|     |- controllers/               # analysis_controller, interaction_controller
+|- benchmarks/research/
+|  |- run_research_benchmark.py     # Reproducible scientific benchmark runner
+|  |- RESEARCH_REPORT.md            # Statistical tables (95% Bootstrap CI, McNemar)
+|  |- datasets/                     # SHA-256 verified datasets
+|- test_pages/                      # 7 local HTML evaluation fixtures (/test-pages)
+|- docs/
+   |- architecture.md               # Detailed layered architecture (Vietnamese)
+   |- flow_explanation.md           # Detailed end-to-end execution flows (Vietnamese)
 ```
-
-> **Planned (not yet implemented):**
-> `backend/app/routes/rag.py` (FR4), `extension/options.html` + `extension/options.js` (FR5 Dashboard).
-
-## 🔧 Configuration
-
-### Environment Variables (`.env`)
-
-Create `.env` file in root directory:
-
-```env
-# Backend Configuration
-HOST=127.0.0.1
-PORT=8000
-DEBUG=False
-
-# API Keys
-SAFE_BROWSING_API_KEY=your_safe_browsing_api_key_here
-
-# Database Configuration
-CHROMA_PERSIST_DIR=./chromadb_data
-
-# Frontend Configuration
-EXTENSION_ID=your_extension_id_here
-```
-
-### API Configuration
-
-Edit `backend/app/main.py` for:
-- CORS origins
-- Middleware settings
-- API documentation
-- Error handling
 
 ## 🛠️ Troubleshooting
 
-### Backend Issues
+- **Extension cannot reach backend:** Ensure `uvicorn app.main:app --host 127.0.0.1 --port 8000` is running from inside `backend/` and `GET http://127.0.0.1:8000/api/health` returns `200 OK`.
+- **Safe Browsing returns `API_KEY_MISSING`:** Add a valid `SAFETY_API_KEY=...` in `.env` at the project root and restart `uvicorn`.
+- **AI summary unavailable:** Open Extension **Options**, select an LLM provider, and save a valid BYOK API key (or configure local **Ollama** at `http://127.0.0.1:11434/v1`). Anti-phishing and rule-based clickbait checks still work offline without an API key.
+- **First RAG query takes ~20 s:** Expected one-time cold start while loading `all-MiniLM-L6-v2` on CPU (~`22.27 s`); subsequent queries run in ~`81 ms`.
+- **Hover popup does not appear:** Check the trigger key saved in Extension **Options** (default `Alt + Hover`) and click **Reload** on the extension at `chrome://extensions/` after modifying JS files.
 
-| Problem | Solution |
-|---------|----------|
-| Port 8000 already in use | Change port in `.env` or kill process: `netstat -ano \| findstr :8000` |
-| Module not found | Activate venv and reinstall: `pip install -r backend/requirements.txt` |
-| API key errors | Verify keys in `.env` file and API credentials |
-| CORS errors | Check host permissions in extension `manifest.json` |
+## 📚 Documentation
 
-### Extension Issues
-
-| Problem | Solution |
-|---------|----------|
-| Extension won't load | Check `manifest.json` syntax and file structure |
-| Content script not running | Check console for errors (F12), verify permissions |
-| Backend connection fails | Verify backend is running on `localhost:8000` |
-| API calls timeout | Increase timeout in `content.js`, check network |
-
-### Common Errors
-
-```
-CORS Error: Check chrome://extensions/ permissions
-ModuleNotFoundError: pip install missing package
-ConnectionError: Start backend: uvicorn app.main:app --reload
-```
-
-## 🔐 Security
-
-### Best Practices
-
-✅ **Do:**
-- Use `.env` for sensitive data
-- Keep API keys in `.env.example` as template
-- Enable HTTPS in production
-- Validate all user inputs
-- Rotate API keys regularly
-- Use environment-specific configurations
-
-❌ **Don't:**
-- Commit `.env` file with real keys
-- Share API keys in code
-- Use same keys for dev/prod
-- Disable CORS validation
-- Store backend secrets in extension (User's personal BYOK keys in local storage are fine)
-
-### HTTPS in Production
-
-```python
-# In backend/app/main.py for production
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["https://your-domain.com"],  # Change for production
-)
-```
+- [docs/architecture.md](docs/architecture.md) — Detailed layered architecture & system diagrams (Vietnamese)
+- [docs/flow_explanation.md](docs/flow_explanation.md) — End-to-end execution flows, timeouts & error codes (Vietnamese)
+- [TEST_AND_BENCHMARK.md](TEST_AND_BENCHMARK.md) — Automated test & CPU benchmark report (`52/52 PASS`)
+- [benchmarks/research/RESEARCH_REPORT.md](benchmarks/research/RESEARCH_REPORT.md) — Statistical experimental evaluation report
 
 ## 🤝 Contributing
 
-We welcome contributions! Please follow these guidelines:
-
-### Steps to Contribute
-
-1. Fork the repository
-2. Create feature branch: `git checkout -b feature/your-feature`
-3. Commit changes: `git commit -m 'Add your feature'`
-4. Push to branch: `git push origin feature/your-feature`
-5. Open Pull Request
-
-### Before Submitting PR
-
-- ✅ Test your changes
-- ✅ Follow PEP 8 for Python / ES6 for JavaScript
-- ✅ Update documentation
-- ✅ Add meaningful commit messages
-- ✅ Request review from maintainers
-
-### Current Status
-
-Currently accepting:
-- 🐛 Bug reports via Issues
-- 💡 Feature suggestions via Discussions
-- 📚 Documentation improvements
-- 🧪 Testing contributions
+Contributions via Pull Requests and Issues are welcome:
+- Review [docs/architecture.md](docs/architecture.md) and [docs/flow_explanation.md](docs/flow_explanation.md) before modifying backend/frontend modules to preserve layer and `gateway/` boundaries.
+- Run `.\backend\venv\Scripts\python.exe run_test_and_benchmark.py` and confirm `52/52 PASS` with `0` rule violations.
+- Never commit `.env` or real API keys.
 
 ## 📝 License
 
-This project is licensed under the **MIT License**.
+Licensed under the **MIT License**.
 
-See [LICENSE](LICENSE) file for complete details.
-
-```
-MIT License
-
-Copyright (c) 2026 Hieu-Techie
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-```
+See [LICENSE](LICENSE) for full details.
 
 ## 📧 Contact
 
-Have questions or suggestions?
-
-- 📝 **Issues**: [GitHub Issues](https://github.com/Hieu-Techie/HoverAI/issues)
-- 💬 **Discussions**: [GitHub Discussions](https://github.com/Hieu-Techie/HoverAI/discussions)
-- 📧 **Email**: minhhieu04112004@gmail.com
-- 🐦 **Twitter**: [@yourhandle](https://twitter.com/yourhandle)
+For questions, bug reports, or suggestions, please open an Issue at:
+- https://github.com/Hieu-Techie/HoverAI/issues
 
 ## 🌟 Acknowledgments
 
-### Official Documentation
-- [FastAPI Docs](https://fastapi.tiangolo.com/) - Web framework
-- [Chrome Extension Docs](https://developer.chrome.com/docs/extensions/) - Extension development
-- [ChromaDB Docs](https://docs.trychroma.com/) - Vector database
-- [Google Generative AI](https://ai.google.dev/) - Gemini API
-
-### Third-party Libraries
-- [TensorFlow](https://www.tensorflow.org/) - AI/ML
-- [Trafilatura](https://trafilatura.readthedocs.io/) - Web scraping
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp) - Video handling
-- [Sentence Transformers](https://www.sbert.net/) - Embeddings
-
-### Community
-- [Stack Overflow](https://stackoverflow.com/) - Q&A
-- [GitHub Community](https://github.com/community) - Support
-- [Dev.to](https://dev.to/) - Articles and tutorials
-
-### Tools & Services
-- [GitHub](https://github.com/) - Repository hosting
-- [Docker Hub](https://hub.docker.com/) - Container registry
-- [Google Cloud](https://cloud.google.com/) - API services
-
----
-
-**Version**: 1.1.0  
-**Last Updated**: 2026-09-11  
-**Status**: 🚧 Active Development (Module 3 — 43% complete)  
-**Maintainer**: HoverAI — Web Link Analysis & AI Assistant Team
+- FastAPI Documentation: https://fastapi.tiangolo.com/
+- ChromaDB Documentation: https://docs.trychroma.com/
+- Sentence-Transformers Documentation: https://www.sbert.net/
+- Trafilatura Documentation: https://trafilatura.readthedocs.io/
+- Chrome Extensions Manifest V3 Documentation: https://developer.chrome.com/docs/extensions/mv3/

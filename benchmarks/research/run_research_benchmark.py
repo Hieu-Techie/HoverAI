@@ -115,6 +115,10 @@ os.environ["RAG_PERSIST_DIR"] = TEMP_CHROMA_DIR
 random.seed(ARGS.seed)
 np.random.seed(ARGS.seed)
 
+from dotenv import load_dotenv  # noqa: E402
+
+load_dotenv(ROOT_DIR / ".env")
+
 from app.config import settings  # noqa: E402
 from app.gateway import chroma_gateway  # noqa: E402
 from app.gateway.gemini_gateway import call_gemini_sync  # noqa: E402
@@ -523,32 +527,39 @@ def build_page(article: Dict[str, Any], template: str, variant: int,
     nav = rng.sample(NAV_ITEMS, 5)
     title, paras = article["title"], article["paragraphs"]
     boiler: List[str] = list(snippets) + [FOOTER_TEXT]
+    nav_links = "".join(f'<a href="#">{esc(n)}</a> ' for n in nav)
+    nav_spans = " | ".join(f"<span>{esc(n)}</span>" for n in nav)
+    paras_p = "".join(f"<p>{esc(p)}</p>" for p in paras)
+    snippets_p = "".join(f"<p>{esc(s)}</p>" for s in snippets)
+    paras_div = "".join(f'<div class="para">{esc(p)}</div>' for p in paras)
+    cards_div = "".join(f'<div class="card">{esc(s)}</div>' for s in snippets)
 
     if template == "T1_semantic":
         body = (
-            f"<header><nav>{''.join(f'<a href=\"#\">{esc(n)}</a> ' for n in nav)}</nav></header>"
-            f"<main><article><h1>{esc(title)}</h1>{''.join(f'<p>{esc(p)}</p>' for p in paras)}</article>"
-            f"<aside><h3>Đọc thêm</h3>{''.join(f'<p>{esc(s)}</p>' for s in snippets)}</aside></main>"
+            f"<header><nav>{nav_links}</nav></header>"
+            f"<main><article><h1>{esc(title)}</h1>{paras_p}</article>"
+            f"<aside><h3>Đọc thêm</h3>{snippets_p}</aside></main>"
             f"<footer><p>{esc(FOOTER_TEXT)}</p></footer>"
         )
     elif template == "T2_div_soup":
         body = (
-            f"<div id=\"wrap\"><div class=\"menu\">{' | '.join(f'<span>{esc(n)}</span>' for n in nav)}</div>"
-            f"<div class=\"main\"><div class=\"ttl\">{esc(title)}</div>"
-            f"<div class=\"body\">{''.join(f'<div class=\"para\">{esc(p)}</div>' for p in paras)}</div></div>"
-            f"<div class=\"side\">{''.join(f'<div class=\"card\">{esc(s)}</div>' for s in snippets)}</div>"
-            f"<div class=\"foot\">{esc(FOOTER_TEXT)}</div></div>"
+            f'<div id="wrap"><div class="menu">{nav_spans}</div>'
+            f'<div class="main"><div class="ttl">{esc(title)}</div>'
+            f'<div class="body">{paras_div}</div></div>'
+            f'<div class="side">{cards_div}</div>'
+            f'<div class="foot">{esc(FOOTER_TEXT)}</div></div>'
         )
     else:  # T3_heavy_boilerplate
         boiler += [COOKIE_TEXT] + pool[4:7]
         comments = pool[4:7]
+        comments_p = "".join(f"<p>{esc(c)}</p>" for c in comments)
         body = (
-            f"<div class=\"cookie\"><p>{esc(COOKIE_TEXT)}</p></div>"
-            f"<div class=\"ad\"><p>{esc(pool[7 % len(pool)])}</p></div>"
-            f"<header><nav>{''.join(f'<a href=\"#\">{esc(n)}</a> ' for n in nav)}</nav></header>"
-            f"<div class=\"post\"><h1>{esc(title)}</h1>{''.join(f'<p>{esc(p)}</p>' for p in paras)}</div>"
-            f"<section class=\"related\"><h3>Bài liên quan</h3>{''.join(f'<p>{esc(s)}</p>' for s in snippets)}</section>"
-            f"<section class=\"comments\"><h3>Bình luận</h3>{''.join(f'<p>{esc(c)}</p>' for c in comments)}</section>"
+            f'<div class="cookie"><p>{esc(COOKIE_TEXT)}</p></div>'
+            f'<div class="ad"><p>{esc(pool[7 % len(pool)])}</p></div>'
+            f"<header><nav>{nav_links}</nav></header>"
+            f'<div class="post"><h1>{esc(title)}</h1>{paras_p}</div>'
+            f'<section class="related"><h3>Bài liên quan</h3>{snippets_p}</section>'
+            f'<section class="comments"><h3>Bình luận</h3>{comments_p}</section>'
             f"<footer><p>{esc(FOOTER_TEXT)}</p></footer>"
         )
         boiler.append(pool[7 % len(pool)])
@@ -1023,7 +1034,7 @@ JUDGE_TEMPLATE = (
     "- faithfulness: mọi thông tin trong tóm tắt đều có trong bài gốc (5 = không bịa, không sai số liệu)\n"
     "- coverage: bao phủ các ý/số liệu quan trọng của bài gốc (5 = đầy đủ)\n"
     "- fluency: tiếng Việt mạch lạc, tự nhiên (5 = rất tốt)\n"
-    "Chỉ trả về đúng một dòng JSON: {\"faithfulness\": n, \"coverage\": n, \"fluency\": n}\n\n"
+    "Chỉ trả về đúng một dòng JSON: {{\"faithfulness\": n, \"coverage\": n, \"fluency\": n}}\n\n"
     "BÀI GỐC:\n{source}\n\nTÓM TẮT:\n{summary}\n"
 )
 
