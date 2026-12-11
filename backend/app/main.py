@@ -2,8 +2,6 @@ import time
 import logging
 from dotenv import load_dotenv
 
-# QUAN TRỌNG: load_dotenv() phải gọi TRƯỚC mọi import project để các module
-# đọc được biến môi trường tại thời điểm import.
 load_dotenv()
 
 from pathlib import Path
@@ -31,7 +29,6 @@ app = FastAPI(
     version=settings.app_version,
 )
 
-# Module 2/3: cho phép extension gọi backend local từ Chrome.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[],
@@ -43,7 +40,6 @@ app.add_middleware(
 
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
-    """Module vận hành: ghi log method, path, status và thời gian xử lý."""
     start_time = time.time()
     response = await call_next(request)
     process_time = time.time() - start_time
@@ -52,7 +48,6 @@ async def log_requests(request: Request, call_next):
 
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
-    """Module vận hành: chuyển lỗi không dự kiến thành response JSON thống nhất."""
     logger.error(f"Lỗi hệ thống: {str(exc)}")
     return JSONResponse(
         status_code=500,
@@ -61,7 +56,6 @@ async def global_exception_handler(request: Request, exc: Exception):
 
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
-    """Module 2/3: trả lỗi 422 dễ đọc khi yêu cầu không đúng schema."""
     return JSONResponse(
         status_code=422,
         content={"success": False, "error": "Validation Error", "details": exc.errors()}
@@ -69,7 +63,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 
 app.include_router(security.router)
 app.include_router(content.router)
-app.include_router(rag.router)  # FR4.1 / FR4.2 / FR4.3
+app.include_router(rag.router)
 
 _TEST_PAGES_DIR = Path(__file__).resolve().parents[2] / "test_pages"
 if _TEST_PAGES_DIR.is_dir():

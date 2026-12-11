@@ -1,25 +1,10 @@
-"""Tập trung tất cả tham số cấu hình — đọc từ .env, không hardcode.
-
-Mọi service/route import ``settings`` từ đây thay vì tự khai báo hằng số.
-Thay đổi giá trị → sửa .env, KHÔNG sửa code.
-
-Ví dụ:
-    from app.config import settings
-    text = text[:settings.extraction.summary_max_chars]
-"""
-
 from typing import List
 
 from pydantic import Field
 from pydantic_settings import BaseSettings
 
 
-# ---------------------------------------------------------------------------
-# Nhóm cấu hình con (nested models)
-# ---------------------------------------------------------------------------
-
-class GeminiConfig(BaseSettings):
-    """Cấu hình Google Gemini & Đa mô hình LLM (Multi-Provider BYOK)."""
+class LlmConfig(BaseSettings):
 
     provider: str = Field(
         default="gemini",
@@ -89,7 +74,6 @@ class GeminiConfig(BaseSettings):
 
 
 class ExtractionConfig(BaseSettings):
-    """Cấu hình trích xuất nội dung (article, product, video)."""
 
     max_html_bytes: int = Field(
         default=5 * 1024 * 1024,
@@ -237,7 +221,6 @@ class ExtractionConfig(BaseSettings):
 
 
 class SafetyConfig(BaseSettings):
-    """Cấu hình kiểm tra an toàn URL."""
 
     api_key: str = Field(default="", description="Google Safe Browsing API key")
     api_url: str = Field(
@@ -270,7 +253,6 @@ class SafetyConfig(BaseSettings):
 
 
 class RagConfig(BaseSettings):
-    """Cấu hình chunking, embedding và persistent vector store cho RAG."""
 
     chunk_size: int = Field(
         default=512,
@@ -321,7 +303,6 @@ class RagConfig(BaseSettings):
 
 
 class ServerConfig(BaseSettings):
-    """Cấu hình server FastAPI."""
 
     host: str = Field(default="127.0.0.1", description="Địa chỉ IP bind server")
     port: int = Field(default=8000, description="Cổng lắng nghe HTTP của server")
@@ -330,18 +311,7 @@ class ServerConfig(BaseSettings):
     model_config = {"env_prefix": "SERVER_"}
 
 
-# ---------------------------------------------------------------------------
-# Config gốc (singleton)
-# ---------------------------------------------------------------------------
-
 class AppConfig(BaseSettings):
-    """Config gốc — gom tất cả nhóm con, đọc từ .env một lần duy nhất.
-
-    Import:
-        from app.config import settings
-    """
-
-    # Server & Application Metadata
     host: str = Field(default="127.0.0.1", description="Địa chỉ host của FastAPI server")
     port: int = Field(default=8000, description="Cổng HTTP của FastAPI server")
     debug: bool = Field(default=False, description="Bật/tắt chế độ debug")
@@ -356,8 +326,7 @@ class AppConfig(BaseSettings):
         description="Tên định danh dịch vụ trả về trong /api/health",
     )
 
-    # Nested configs — khởi tạo với giá trị mặc định
-    gemini: GeminiConfig = Field(default_factory=GeminiConfig)
+    llm: LlmConfig = Field(default_factory=LlmConfig)
     extraction: ExtractionConfig = Field(default_factory=ExtractionConfig)
     safety: SafetyConfig = Field(default_factory=SafetyConfig)
     rag: RagConfig = Field(default_factory=RagConfig)
@@ -365,9 +334,7 @@ class AppConfig(BaseSettings):
     model_config = {
         "env_file": ".env",
         "env_file_encoding": "utf-8",
-        "extra": "ignore",  # bỏ qua biến .env không liên quan
+        "extra": "ignore", 
     }
 
-
-# Singleton — import ở mọi nơi cần config
 settings = AppConfig()

@@ -1,19 +1,8 @@
-/**
- * options.js — HoverAI Dashboard (FR5.2 + Multi-Provider BYOK Settings)
- *
- * Phân tầng: đây là standalone options page script.
- * Truy cập chrome.storage.local trực tiếp (không qua content script).
- * Không có business logic — chỉ: đọc storage → render → xử lý user action.
- */
-
-// =====================================================================
-// Constants (kèm comment đơn vị theo R-GEN-01 / R-FE-01)
-// =====================================================================
-const OPT_SESSION_KEY = 'hoverai_sessions';           // phải khớp với SESSION_STORAGE_KEY trong config.js
-const OPT_API_KEY_KEY = 'hoverai_gemini_key';         // khóa lưu API key tương thích ngược
-const OPT_LLM_SETTINGS_KEY = 'hoverai_llm_settings';  // khóa lưu cấu hình đa mô hình (provider, model, base_url, keys)
-const OPT_HOVER_TRIGGER_KEY = 'hoverai_hover_trigger'; // khóa lưu cấu hình phím kích hoạt Hover (khớp HOVER_TRIGGER_STORAGE_KEY)
-const DEFAULT_HOVER_TRIGGER_MODE = 'alt';             // phím kích hoạt mặc định: Alt / Option
+const OPT_SESSION_KEY = 'hoverai_sessions';           
+const OPT_API_KEY_KEY = 'hoverai_gemini_key';
+const OPT_LLM_SETTINGS_KEY = 'hoverai_llm_settings';  
+const OPT_HOVER_TRIGGER_KEY = 'hoverai_hover_trigger'; 
+const DEFAULT_HOVER_TRIGGER_MODE = 'alt';             
 const HOVER_TRIGGER_LABELS = {
     alt: 'Alt / Option + Hover',
     ctrl: 'Ctrl + Hover',
@@ -23,18 +12,18 @@ const HOVER_TRIGGER_LABELS = {
     ctrl_shift: 'Ctrl + Shift + Hover',
     custom: 'Phím tự chọn + Hover',
 };
-const OPT_MAX_SESSIONS = 100;                         // số phiên tối đa lưu trữ (phiên)
-const OPT_SUMMARY_MAX = 200;                          // max ký tự preview summary trên card (chars)
-const OPT_TITLE_MAX = 80;                             // max ký tự title trên card (chars)
-const OPT_MODAL_TITLE_MAX = 60;                       // max ký tự title trong hộp thoại xác nhận xóa (chars)
-const OPT_DEBOUNCE_MS = 250;                          // debounce tìm kiếm (ms)
-const OPT_STATUS_TIMEOUT_MS = 3000;                   // thời gian tự ẩn thông báo trạng thái (ms)
-const OPT_MS_PER_DAY = 86_400_000;                    // số mili-giây trong 1 ngày (ms)
-const OPT_DAYS_IN_WEEK = 7;                           // số ngày trong bộ lọc tuần (ngày)
-const OPT_DAYS_IN_MONTH = 30;                         // số ngày trong bộ lọc tháng (ngày)
+const OPT_MAX_SESSIONS = 100;                         
+const OPT_SUMMARY_MAX = 200;                          
+const OPT_TITLE_MAX = 80;                             
+const OPT_MODAL_TITLE_MAX = 60;                       
+const OPT_DEBOUNCE_MS = 250;                          
+const OPT_STATUS_TIMEOUT_MS = 3000;                   
+const OPT_MS_PER_DAY = 86_400_000;                    
+const OPT_DAYS_IN_WEEK = 7;                           
+const OPT_DAYS_IN_MONTH = 30;                         
 
 const DEFAULT_PROVIDER = 'gemini';
-const CUSTOM_MODEL_OPTION = '__custom__';             // giá trị đại diện tùy chọn tự nhập tên model khác
+const CUSTOM_MODEL_OPTION = '__custom__';             
 const DEFAULT_MODEL_BY_PROVIDER = {
     gemini: 'gemini-3.5-flash-lite',
     openai: 'gpt-4o-mini',
@@ -161,9 +150,6 @@ const PROVIDER_META = {
     },
 };
 
-// =====================================================================
-// State
-// =====================================================================
 let allSessions = [];
 let filteredSessions = [];
 let searchDebounceTimer = null;
@@ -183,9 +169,6 @@ let hoverTriggerState = {
     customLabel: '',
 };
 
-// =====================================================================
-// DOM refs
-// =====================================================================
 const $ = (id) => document.getElementById(id);
 const sessionList      = $('session-list');
 const emptyState       = $('empty-state');
@@ -230,9 +213,6 @@ const modalBody        = $('modal-body');
 const modalCancel      = $('modal-cancel');
 const modalConfirm     = $('modal-confirm');
 
-// =====================================================================
-// Utils
-// =====================================================================
 function formatDate(isoString) {
     if (!isoString) return '';
     const d = new Date(isoString);
@@ -273,9 +253,6 @@ function showStatus(el, msg, isOk) {
     setTimeout(() => { el.style.display = 'none'; }, OPT_STATUS_TIMEOUT_MS);
 }
 
-// =====================================================================
-// Storage helpers
-// =====================================================================
 function storageSessions() {
     return new Promise((resolve) => {
         chrome.storage.local.get([OPT_SESSION_KEY], (result) => {
@@ -396,9 +373,6 @@ function renderHoverTriggerControls(state) {
     }
 }
 
-// =====================================================================
-// LLM Settings UI Rendering
-// =====================================================================
 function updateInfoAiEngineDisplay(provider, model) {
     const meta = PROVIDER_META[provider] || PROVIDER_META.gemini;
     const displayModel = model || DEFAULT_MODEL_BY_PROVIDER[provider] || 'default';
@@ -425,7 +399,6 @@ function syncModelControls(provider, targetModel) {
 function renderProviderFields(provider) {
     const meta = PROVIDER_META[provider] || PROVIDER_META.gemini;
 
-    // Đổ toàn bộ danh sách model của provider vào dropdown + tùy chọn tự nhập
     llmModelSelect.replaceChildren();
     for (const modelName of meta.models) {
         const option = document.createElement('option');
@@ -438,25 +411,19 @@ function renderProviderFields(provider) {
     customOption.textContent = '✏️ Tự nhập tên model khác...';
     llmModelSelect.appendChild(customOption);
 
-    // Set saved or default model for this provider
     const savedModel = llmSettingsState.models_by_provider?.[provider];
     syncModelControls(provider, savedModel || DEFAULT_MODEL_BY_PROVIDER[provider] || '');
 
-    // Set saved or default base URL for this provider
     const savedBaseUrl = llmSettingsState.base_urls_by_provider?.[provider];
     llmBaseUrlInput.value = savedBaseUrl !== undefined ? savedBaseUrl : meta.defaultBaseUrl;
     llmBaseUrlInput.placeholder = meta.baseUrlPlaceholder;
 
-    // Set saved API key for this provider
     const savedKey = llmSettingsState.keys_by_provider?.[provider] || '';
     apiKeyInput.value = savedKey;
     apiKeyInput.placeholder = meta.keyPlaceholder;
     providerKeyHelp.innerHTML = meta.helpHtml;
 }
 
-// =====================================================================
-// History Render
-// =====================================================================
 function applyFilters() {
     const query = searchInput.value.trim().toLowerCase();
     const typeVal = filterType.value;
@@ -545,18 +512,12 @@ function updateStats() {
     sessionCount.textContent = `${total} phiên đã lưu`;
 }
 
-// =====================================================================
-// Load
-// =====================================================================
 async function loadSessions() {
     allSessions = await storageSessions();
     updateStats();
     applyFilters();
 }
 
-// =====================================================================
-// Delete handlers
-// =====================================================================
 function openConfirmModal(title, body, onConfirm) {
     modalTitle.textContent = title;
     modalBody.textContent  = body;
@@ -581,9 +542,6 @@ async function deleteAllSessions() {
     applyFilters();
 }
 
-// =====================================================================
-// Tab switching
-// =====================================================================
 function activateTab(tabName) {
     document.querySelectorAll('.nav-item').forEach((btn) => {
         btn.classList.toggle('active', btn.dataset.tab === tabName);
@@ -593,9 +551,6 @@ function activateTab(tabName) {
     });
 }
 
-// =====================================================================
-// Event listeners
-// =====================================================================
 document.querySelectorAll('.nav-item').forEach((btn) => {
     btn.addEventListener('click', () => activateTab(btn.dataset.tab));
 });
@@ -643,9 +598,7 @@ confirmModal.addEventListener('click', (e) => {
     if (e.target === confirmModal) confirmModal.style.display = 'none';
 });
 
-// ===== Multi-Model AI Settings tab =====
 llmProviderSelect.addEventListener('change', () => {
-    // Lưu tạm giá trị đang nhập của provider trước đó vào state bộ nhớ
     const prevProvider = llmSettingsState.provider;
     llmSettingsState.models_by_provider[prevProvider] = llmModelInput.value.trim();
     llmSettingsState.base_urls_by_provider[prevProvider] = llmBaseUrlInput.value.trim();
@@ -731,7 +684,6 @@ llmResetBtn.addEventListener('click', async () => {
     showStatus(apiKeyStatus, `Đã đặt lại Model và Base URL mặc định cho ${meta.label}. Nhấn Lưu để áp dụng.`, true);
 });
 
-// ===== Hover Trigger Key Settings =====
 hoverTriggerMode.addEventListener('change', () => {
     hoverTriggerState.mode = hoverTriggerMode.value;
     renderHoverTriggerControls(hoverTriggerState);
@@ -815,9 +767,6 @@ clearBtn.addEventListener('click', () => {
     );
 });
 
-// =====================================================================
-// Init
-// =====================================================================
 async function init() {
     maxDisplay.textContent = OPT_MAX_SESSIONS;
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """HoverAI — Research-oriented benchmark.
 
-Khác với ``run_test_and_benchmark.py`` (đo độ trễ/thông lượng), script này đo
+Khác với ``benchmarks/run_test_and_benchmark.py`` (đo độ trễ/thông lượng), script này đo
 CHẤT LƯỢNG theo phương pháp thực nghiệm:
 
 * Dataset có nhãn, lưu trong repo (``benchmarks/research/datasets``) -> tái lập được.
@@ -20,8 +20,8 @@ Thực nghiệm
     E6  RAG end-to-end (--llm)         closed-book vs RAG vs oracle-context
 
 Chạy:
-    .\\venv\\Scripts\\python.exe benchmarks\\research\\run_research_benchmark.py
-    .\\venv\\Scripts\\python.exe benchmarks\\research\\run_research_benchmark.py --llm
+    .\\backend\\venv\\Scripts\\python.exe benchmarks\\research\\run_research_benchmark.py
+    .\\backend\\venv\\Scripts\\python.exe benchmarks\\research\\run_research_benchmark.py --llm
 """
 
 import argparse
@@ -121,7 +121,7 @@ load_dotenv(ROOT_DIR / ".env")
 
 from app.config import settings  # noqa: E402
 from app.gateway import chroma_gateway  # noqa: E402
-from app.gateway.gemini_gateway import call_gemini_sync  # noqa: E402
+from app.gateway.llm_gateway import call_llm_sync  # noqa: E402
 from app.prompts.article_prompts import (  # noqa: E402
     _SENSATIONAL_HEADLINE_TERMS,
     _detect_name_truncation_concept_swap,
@@ -133,7 +133,7 @@ from app.services.extractors.content_extractor import (  # noqa: E402
     _extract_with_newspaper,
     _extract_with_trafilatura,
 )
-from app.services.parsers.gemini_parser import parse_title_and_bullets  # noqa: E402
+from app.services.parsers.llm_parser import parse_title_and_bullets  # noqa: E402
 from app.services.rag.rag_service import chunk_text  # noqa: E402
 from app.services.security.phishing_detector import check_phishing, get_base_domain  # noqa: E402
 
@@ -294,7 +294,7 @@ def environment_block() -> Dict[str, Any]:
             "chunk_size": settings.rag.chunk_size,
             "chunk_overlap": settings.rag.chunk_overlap,
             "top_k": settings.rag.top_k_results,
-            "gemini_model": settings.gemini.model,
+            "gemini_model": settings.llm.model,
         },
     }
     return env
@@ -879,7 +879,7 @@ def run_retrieval() -> None:
         for cs in chunk_sizes:
             for sname in system_names:
                 m = results[cs][setting][sname]
-                table.append([cs, sname + (" ◀ sản phẩm" if sname == f"Dense[{sys_model}]" and cs == settings.rag.chunk_size else ""),
+                table.append([cs, sname + (" (production)" if sname == f"Dense[{sys_model}]" and cs == settings.rag.chunk_size else ""),
                               f"{mean_of(m['hit1']):.3f}", f"{mean_of(m['hit3']):.3f}", f"{mean_of(m['hit5']):.3f}",
                               fmt_ci(ci_mean(m["rr"])), f"{mean_of(m['ndcg']):.3f}"])
         md_table(["Chunk", "Hệ thống", "Hit@1", "Hit@3", "Hit@5", "MRR@10 (95% CI)", "nDCG@10"], table)
@@ -978,7 +978,7 @@ def llm_call(api_key: str, prompt: str, model: Optional[str] = None) -> Tuple[Op
     for attempt in range(4):
         try:
             t0 = time.perf_counter()
-            text = call_gemini_sync(api_key, prompt, model)
+            text = call_llm_sync(api_key, prompt, model)
             BUDGET.calls += 1
             time.sleep(ARGS.llm_sleep)
             return text, (time.perf_counter() - t0) * 1000
@@ -1055,7 +1055,7 @@ def parse_judge(raw: Optional[str]) -> Optional[Dict[str, float]]:
 def run_summarization(api_key: str, articles: List[Dict[str, Any]]) -> None:
     out("## E5 — Summarization quality & faithfulness (Gemini thật)")
     out()
-    out(f"Hệ thống: prompt `build_article_summary_prompt` + `call_gemini_sync` + `parse_title_and_bullets` (đúng chuỗi của "
+    out(f"Hệ thống: prompt `build_article_summary_prompt` + `call_llm_sync` + `parse_title_and_bullets` (đúng chuỗi của "
         f"`summarize_article`, chạy đồng bộ). Baseline: **Lead-N** (N từ đầu bài, N = độ dài tóm tắt tham chiếu). "
         f"Mỗi bài sinh {ARGS.summ_repeats} lần. Tham chiếu: tóm tắt tiếng Việt viết tay. "
         f"Judge: Gemini chấm không cần tham chiếu (1–5) theo faithfulness/coverage/fluency.")
@@ -1229,7 +1229,7 @@ PLAN_MD = """# HoverAI — Research Benchmark Report
 
 ## 2. Phương pháp
 
-- **Dataset tái lập** (`benchmarks/research/datasets/`): `corpus.json` (8 bài vi/en hư cấu, 24 truy vấn + 6 truy vấn chéo ngôn ngữ, 12 đoạn nhiễu, tóm tắt tham chiếu) và `phishing.json` (~90 cặp có nhãn, 14 danh mục + 1 nhóm ngoài phạm vi). Hash SHA-256 của dataset được ghi vào kết quả.
+- **Dataset tái lập** (`benchmarks/research/datasets/`): `corpus.json` (8 bài vi/en hư cấu, 24 truy vấn + 6 truy vấn chéo ngôn ngữ, 12 đoạn nhiễu, tóm tắt tham chiếu) và `phishing.json` (~90 cặp có nhãn, 14 danh mục + 1 nhóm ngoài phạm vi) và `clickbait.json` (36 bài tiếng Việt). Hash SHA-256 của dataset được ghi vào kết quả.
 - **Thực thể hư cấu** để loại trừ việc LLM/embedding "biết sẵn" đáp án.
 - **Baseline & ablation**: phishing (exact-host, substring, naive eTLD+1, bỏ alias map); extraction (body text, all-`<p>`, Trafilatura recall mode); retrieval (BM25, dense, hybrid RRF); RAG (closed-book, oracle context); tóm tắt (Lead-N).
 - **Thống kê**: bootstrap percentile 95% (B mặc định 2000, seed cố định), paired bootstrap cho hiệu hai hệ thống, McNemar exact cho dữ liệu nhị phân. Không dùng giả định phân phối chuẩn.
@@ -1279,7 +1279,7 @@ def main() -> int:
     if "retrieval" in only:
         run_retrieval()
     if ARGS.llm:
-        key = settings.gemini.api_key
+        key = settings.llm.api_key
         tasks = {t.strip() for t in ARGS.llm_tasks.split(",")}
         if not key:
             out("## E5/E6 — bỏ qua: chưa cấu hình `GEMINI_API_KEY` trong `.env`")

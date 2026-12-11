@@ -1,5 +1,3 @@
-"""Gateway for fetching public HTML pages."""
-
 import asyncio
 from dataclasses import dataclass
 from typing import Optional
@@ -11,7 +9,6 @@ from app.config import settings
 
 @dataclass
 class PageFetchResult:
-    """Normalized result of one external HTML request."""
 
     status_code: int = 0
     content_type: str = ""
@@ -22,7 +19,6 @@ class PageFetchResult:
 
 
 async def fetch_html(url: str, max_bytes: int, timeout_seconds: int) -> PageFetchResult:
-    """Fetch HTML bytes; transport errors are returned as stable error codes."""
     headers = {
         "User-Agent": settings.extraction.page_user_agent,
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",

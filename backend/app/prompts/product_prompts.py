@@ -1,12 +1,9 @@
-"""Gemini prompts for product summarization."""
-
 from typing import Any, Dict
 
 from app.config import settings
 
 
 def build_product_summary_prompt(product: Dict[str, Any]) -> str:
-    """Build the prompt for a Vietnamese product name and summary."""
     name = product.get("name") or "Sản phẩm"
     price = product.get("price_display") or product.get("price") or "Không rõ"
     rating = product.get("rating_display") or product.get("rating") or "Không rõ"

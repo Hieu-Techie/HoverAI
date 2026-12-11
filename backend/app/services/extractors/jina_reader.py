@@ -1,5 +1,3 @@
-"""Compatibility facade for the Jina Reader gateway."""
-
 from app.gateway.reader_gateway import (
     JINA_BASE_URL,
     JINA_MIN_TEXT_LENGTH,

@@ -1,11 +1,9 @@
-"""FR4.1-FR4.3 RAG endpoints."""
-
 import json
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
-from app.gateway.gemini_gateway import resolve_llm_key, set_llm_request_config
+from app.gateway.llm_gateway import resolve_llm_key, set_llm_request_config
 from app.models.rag import (
     RagAskRequest,
     RagDocumentRequest,
@@ -26,7 +24,6 @@ router = APIRouter()
 
 @router.post("/api/rag/add-documents", response_model=RagDocumentResponse)
 async def add_rag_document(request: RagDocumentRequest):
-    """Validate and index one extracted document for later contextual Q&A."""
     try:
         return await add_document(
             url=str(request.url),
@@ -42,7 +39,6 @@ async def add_rag_document(request: RagDocumentRequest):
 
 @router.post("/api/rag/query", response_model=RagQueryResponse)
 async def query_rag_documents(request: RagQueryRequest):
-    """Validate a question and return its nearest indexed document chunks."""
     try:
         return await query_documents(
             question=request.question,
@@ -60,7 +56,6 @@ def _sse_event(event: str, payload: dict) -> str:
 
 @router.post("/api/rag/ask")
 async def ask_rag(request: Request, body: RagAskRequest):
-    """Stream a grounded answer as Server-Sent Events."""
     set_llm_request_config(body.llm_provider, body.llm_model, body.llm_base_url)
     if not resolve_llm_key(body.gemini_api_key, body.llm_provider):
         raise HTTPException(status_code=400, detail="GEMINI_API_KEY_REQUIRED")

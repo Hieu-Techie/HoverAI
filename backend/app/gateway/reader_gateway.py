@@ -1,5 +1,3 @@
-"""Gateway for fetching and reading rendered Markdown through Jina Reader."""
-
 import asyncio
 import re
 from typing import Optional
@@ -21,7 +19,6 @@ _SITE_SUFFIX_RE = re.compile(r"\s*[|\u2013\-]\s*[^|\u2013\-]{2,40}$")
 
 
 async def fetch_jina_markdown(url: str, timeout: Optional[int] = None) -> Optional[str]:
-    """Fetch rendered Markdown from Jina Reader, or return None on failure."""
     jina_url = f"{JINA_BASE_URL}/{url}"
 
     def _fetch_sync() -> Optional[str]:
@@ -44,7 +41,6 @@ async def fetch_jina_markdown(url: str, timeout: Optional[int] = None) -> Option
 
 
 def parse_title_from_markdown(markdown: str, strip_site_suffix: bool = False) -> Optional[str]:
-    """Extract a title from Jina metadata or the first Markdown heading."""
     for line in markdown.splitlines():
         stripped = line.strip()
         if not stripped:
@@ -67,7 +63,6 @@ def parse_first_paragraph(
     min_len: Optional[int] = None,
     max_len: Optional[int] = None,
 ) -> Optional[str]:
-    """Extract the first meaningful paragraph from Jina Markdown."""
     effective_min_len = min_len or settings.extraction.jina_paragraph_min_chars
     effective_max_len = max_len or settings.extraction.jina_paragraph_max_chars
     for line in markdown.splitlines():

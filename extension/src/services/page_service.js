@@ -43,7 +43,6 @@ async function extractTargetLinkContent(linkData) {
                 },
                 (apiResponse) => {
                     if (chrome.runtime.lastError || !apiResponse?.ok) {
-                        // Nếu HTML tĩnh từ fetch-page-html chưa render xong (422), fallback sang /api/extract-content (có Jina Reader)
                         fallbackToUrlExtract();
                     } else {
                         clearTimeout(timeoutId);
@@ -72,8 +71,6 @@ async function extractCurrentPageContent() {
     );
 }
 
-// FR4.1: Index extracted content (title + summary + text) into ChromaDB for RAG Q&A.
-// Returns and tracks activeRagIndexPromise so chat waits if indexing is still in flight.
 function indexDocumentForRag(content, forceReindex = false) {
     const hasText = Boolean(content?.text && content.text.trim());
     const hasSummary = Boolean(content?.summary && content.summary.trim());

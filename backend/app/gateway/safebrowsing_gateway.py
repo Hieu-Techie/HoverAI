@@ -1,5 +1,3 @@
-"""Gateway for the Google Safe Browsing HTTP API."""
-
 import asyncio
 import os
 from typing import Any, Dict, Optional
@@ -10,7 +8,6 @@ from app.config import settings
 
 
 async def check_url(url: str, api_key: Optional[str] = None) -> Dict[str, Any]:
-    """Call Safe Browsing and return the normalized safety result."""
     effective_key = api_key or settings.safety.api_key or os.getenv("SAFE_BROWSING_API_KEY")
     if not effective_key:
         return {"safe": False, "threat_type": "API_KEY_MISSING"}

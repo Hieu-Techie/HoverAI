@@ -1,7 +1,5 @@
 const BACKEND_API_BASE = 'http://127.0.0.1:8000';
 
-// Module 2/3/4: service worker gọi backend thay cho content script trong origin website.
-// Cách này tránh Chrome chặn yêu cầu từ trang public tới địa chỉ loopback.
 const ALLOWED_API_PATHS = new Set([
     '/api/check-url-safety',
     '/api/check-phishing',
@@ -9,7 +7,7 @@ const ALLOWED_API_PATHS = new Set([
     '/api/extract-content-from-html',
     '/api/extract-product',
     '/api/summarize-from-metadata',
-    '/api/rag/add-documents', // FR4.1: auto-index content after extraction
+    '/api/rag/add-documents',
 ]);
 
 const API_PATHS_WITH_BYOK = new Set([
@@ -19,12 +17,11 @@ const API_PATHS_WITH_BYOK = new Set([
     '/api/summarize-from-metadata',
 ]);
 
-// Hằng số cấu hình cho Service Worker (kèm đơn vị theo R-GEN-01)
-const BROWSER_FETCH_TIMEOUT_MS = 8000;            // Timeout cho browser-side HTML/Shopee fetch (ms)
-const MAX_HTML_BYTES = 2 * 1024 * 1024;           // Giới hạn kích thước HTML tải từ browser (bytes)
-const SW_KEEPALIVE_INTERVAL_MS = 20000;           // Chu kỳ giữ Service Worker thức khi stream RAG (ms)
-const API_KEY_STORAGE_KEY = 'hoverai_gemini_key'; // Khóa lưu API key tương thích ngược trong chrome.storage.local
-const LLM_SETTINGS_STORAGE_KEY = 'hoverai_llm_settings'; // Khóa lưu cấu hình đa mô hình trong chrome.storage.local
+const BROWSER_FETCH_TIMEOUT_MS = 8000;            
+const MAX_HTML_BYTES = 2 * 1024 * 1024;          
+const SW_KEEPALIVE_INTERVAL_MS = 20000;          
+const API_KEY_STORAGE_KEY = 'hoverai_gemini_key';
+const LLM_SETTINGS_STORAGE_KEY = 'hoverai_llm_settings';
 
 function getStoredLlmConfig() {
     return new Promise((resolve) => {
@@ -53,7 +50,6 @@ function getStoredLlmConfig() {
     });
 }
 
-// Module 3, FR3.1: click icon để phân tích trang hiện tại đang mở.
 chrome.action.onClicked.addListener((tab) => {
     if (tab.id === undefined) return;
     chrome.tabs.sendMessage(tab.id, {
@@ -62,13 +58,11 @@ chrome.action.onClicked.addListener((tab) => {
 });
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-    // FR5.2: Open Options Page Dashboard when user clicks 'Lich su' button.
     if (message?.type === 'hoverai-open-options') {
         chrome.runtime.openOptionsPage();
         return false;
     }
 
-    // Kiểm tra trạng thái đã cấu hình AI hay chưa (không trả API key về Content Script)
     if (message?.type === 'hoverai-get-llm-status') {
         getStoredLlmConfig().then((cfg) => {
             sendResponse({
@@ -79,9 +73,6 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         return true;
     }
 
-    // -----------------------------------------------------------------------
-    // Phương án 2: Shopee internal JSON API
-    // -----------------------------------------------------------------------
     if (message?.type === 'fetch-shopee-product') {
         const { shopId, itemId } = message;
 
@@ -118,17 +109,14 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
                     const json = await tryEndpoint(ep);
                     sendResponse({ ok: true, data: json });
                     return;
-                } catch (_) { /* tiếp tục thử endpoint tiếp theo */ }
+                } catch (_) {}
             }
             sendResponse({ ok: false, error: 'SHOPEE_ALL_ENDPOINTS_FAILED' });
         })();
 
-        return true; // async response
+        return true; 
     }
 
-    // -----------------------------------------------------------------------
-    // Phương án 1: Browser-side HTML fetch (dùng cookie + IP người dùng)
-    // -----------------------------------------------------------------------
     if (message?.type === 'fetch-page-html') {
         const { url } = message;
         const controller = new AbortController();
@@ -163,12 +151,9 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
                 clearTimeout(timer);
                 sendResponse({ ok: false, error: err.name === 'AbortError' ? 'BROWSER_FETCH_TIMEOUT' : 'BROWSER_FETCH_FAILED' });
             });
-        return true; // async response
+        return true;
     }
 
-    // -----------------------------------------------------------------------
-    // Proxy backend API (gọi localhost:8000 từ service worker, tự động đính kèm BYOK key)
-    // -----------------------------------------------------------------------
     if (message?.type !== 'hoverai-api-request' || !ALLOWED_API_PATHS.has(message.path)) {
         return false;
     }
@@ -282,9 +267,6 @@ async function streamRagChat(port, message) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// FR4.3 RAG Chat — long-lived port để chuyển SSE token từ backend.
-// ---------------------------------------------------------------------------
 chrome.runtime.onConnect.addListener((port) => {
     if (port.name !== 'hoverai-rag-chat') return;
 

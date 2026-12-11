@@ -17,7 +17,7 @@
 
 ## 2. Phương pháp
 
-- **Dataset tái lập** (`benchmarks/research/datasets/`): `corpus.json` (8 bài vi/en hư cấu, 24 truy vấn + 6 truy vấn chéo ngôn ngữ, 12 đoạn nhiễu, tóm tắt tham chiếu) và `phishing.json` (~90 cặp có nhãn, 14 danh mục + 1 nhóm ngoài phạm vi). Hash SHA-256 của dataset được ghi vào kết quả.
+- **Dataset tái lập** (`benchmarks/research/datasets/`): `corpus.json` (8 bài vi/en hư cấu, 24 truy vấn + 6 truy vấn chéo ngôn ngữ, 12 đoạn nhiễu, tóm tắt tham chiếu) và `phishing.json` (~90 cặp có nhãn, 14 danh mục + 1 nhóm ngoài phạm vi) và `clickbait.json` (36 bài tiếng Việt). Hash SHA-256 của dataset được ghi vào kết quả.
 - **Thực thể hư cấu** để loại trừ việc LLM/embedding "biết sẵn" đáp án.
 - **Baseline & ablation**: phishing (exact-host, substring, naive eTLD+1, bỏ alias map); extraction (body text, all-`<p>`, Trafilatura recall mode); retrieval (BM25, dense, hybrid RRF); RAG (closed-book, oracle context); tóm tắt (Lead-N).
 - **Thống kê**: bootstrap percentile 95% (B mặc định 2000, seed cố định), paired bootstrap cho hiệu hai hệ thống, McNemar exact cho dữ liệu nhị phân. Không dùng giả định phân phối chuẩn.
@@ -202,7 +202,7 @@ Check your internet connectio)
 | 192 | Dense[all-MiniLM-L6-v2] | 0.633 | 0.733 | 0.833 | 0.694 [0.533, 0.833] | 0.735 |
 | 192 | Hybrid[all-MiniLM-L6-v2] | 0.733 | 0.833 | 0.833 | 0.796 [0.659, 0.912] | 0.828 |
 | 512 | BM25 | 0.800 | 0.867 | 0.867 | 0.842 [0.720, 0.944] | 0.871 |
-| 512 | Dense[all-MiniLM-L6-v2] ◀ sản phẩm | 0.633 | 0.733 | 0.833 | 0.694 [0.542, 0.833] | 0.735 |
+| 512 | Dense[all-MiniLM-L6-v2] (production) | 0.633 | 0.733 | 0.833 | 0.694 [0.542, 0.833] | 0.735 |
 | 512 | Hybrid[all-MiniLM-L6-v2] | 0.733 | 0.833 | 0.833 | 0.796 [0.652, 0.917] | 0.828 |
 
 ### Giới hạn trong tài liệu hiện tại (như extension gọi với `url`) — kịch bản sản phẩm
@@ -222,7 +222,7 @@ Check your internet connectio)
 | 192 | Dense[all-MiniLM-L6-v2] | 1.000 | 1.000 | 1.000 | 1.000 [1.000, 1.000] | 1.000 |
 | 192 | Hybrid[all-MiniLM-L6-v2] | 1.000 | 1.000 | 1.000 | 1.000 [1.000, 1.000] | 1.000 |
 | 512 | BM25 | 1.000 | 1.000 | 1.000 | 1.000 [1.000, 1.000] | 1.000 |
-| 512 | Dense[all-MiniLM-L6-v2] ◀ sản phẩm | 1.000 | 1.000 | 1.000 | 1.000 [1.000, 1.000] | 1.000 |
+| 512 | Dense[all-MiniLM-L6-v2] (production) | 1.000 | 1.000 | 1.000 | 1.000 [1.000, 1.000] | 1.000 |
 | 512 | Hybrid[all-MiniLM-L6-v2] | 1.000 | 1.000 | 1.000 | 1.000 [1.000, 1.000] | 1.000 |
 
 ### Phân tích theo loại truy vấn và ngôn ngữ (global, chunk = 96) — MRR@10
@@ -261,7 +261,7 @@ Kết luận: nếu tỷ lệ trùng khớp = 100% thì số liệu truy xuất 
 
 ## E5 — Summarization quality & faithfulness (Gemini thật)
 
-Hệ thống: prompt `build_article_summary_prompt` + `call_gemini_sync` + `parse_title_and_bullets` (đúng chuỗi của `summarize_article`, chạy đồng bộ). Baseline: **Lead-N** (N từ đầu bài, N = độ dài tóm tắt tham chiếu). Mỗi bài sinh 2 lần. Tham chiếu: tóm tắt tiếng Việt viết tay. Judge: Gemini chấm không cần tham chiếu (1–5) theo faithfulness/coverage/fluency.
+Hệ thống: prompt `build_article_summary_prompt` + `call_llm_sync` + `parse_title_and_bullets` (đúng chuỗi của `summarize_article`, chạy đồng bộ). Baseline: **Lead-N** (N từ đầu bài, N = độ dài tóm tắt tham chiếu). Mỗi bài sinh 2 lần. Tham chiếu: tóm tắt tiếng Việt viết tay. Judge: Gemini chấm không cần tham chiếu (1–5) theo faithfulness/coverage/fluency.
 
 | Hệ thống | ROUGE-1 F1 | ROUGE-2 F1 | ROUGE-L F1 | Numeric recall | Unsupported-number rate | Compression |
 |---|---|---|---|---|---|---|

@@ -1,7 +1,7 @@
 # HoverAI — Giải thích Chi tiết Luồng Hoạt động, Đầu vào & Đầu ra
 
 > **Cập nhật:** 2026-11-18  
-> **Phạm vi tài liệu:** Mô tả đầy đủ 5 Module trong phạm vi báo cáo (UI & Sự kiện, Bảo mật Liên kết, Trích xuất, Kiểm chứng Giật tít & Tóm tắt Bài viết/Sản phẩm/Video có phụ đề, Hỏi đáp RAG Streaming đa mô hình, Lưu trữ Lịch sử & Dashboard Multi-Model BYOK). Chức năng **Deep Scan Audio** cho video không phụ đề tạm tách ra ngoài phạm vi bản báo cáo để phát triển ở giai đoạn sau.
+> **Phạm vi tài liệu:** Mô tả 5 Module của hệ thống (UI & Sự kiện, Bảo mật Liên kết, Trích xuất, Kiểm chứng Giật tít & Tóm tắt Bài viết/Sản phẩm/Video có phụ đề, Hỏi đáp RAG Streaming đa mô hình, Lưu trữ Lịch sử & Dashboard Multi-Model BYOK). Video không có phụ đề chỉ được xử lý ở mức metadata.
 
 ---
 
@@ -25,7 +25,7 @@
 | Giai đoạn | Diễn biến xử lý |
 |---|---|
 | **1. Nạp biến môi trường** | Gọi `load_dotenv()` ngay ở điểm khởi chạy trước khi import các module nghiệp vụ để nạp cấu hình từ môi trường vào hệ thống. |
-| **2. Nạp cấu hình tập trung** | Trình Quản lý Cấu hình (`Pydantic Settings`) khởi tạo singleton `settings` chứa các nhóm: `gemini`, `extraction`, `safety`, `rag`, `host`/`port`/`debug`. |
+| **2. Nạp cấu hình tập trung** | Trình Quản lý Cấu hình (`Pydantic Settings`) khởi tạo singleton `settings` chứa các nhóm: `llm`, `extraction`, `safety`, `rag`, `host`/`port`/`debug`. |
 | **3. Đăng ký Middleware & Routers** | Khởi tạo ứng dụng FastAPI, bật CORS cho Chrome Extension (`chrome-extension://...`) và loopback (`localhost` / `127.0.0.1`), gắn middleware ghi log thời gian xử lý request, gắn handler chuẩn hóa lỗi `422`/`500`, mount `/test-pages` (nếu có) và đăng ký các router (`Security`, `Content`, `RAG`). |
 | **4. Khởi tạo lười (Lazy Initialization)** | Mô hình Embedding (`all-MiniLM-L6-v2`) và kết nối ChromaDB **không nạp lúc khởi động server** để tiết kiệm RAM/thời gian bật server; chúng chỉ được nạp một lần (có khóa luồng thread-safe) khi có request RAG đầu tiên. |
 
@@ -178,8 +178,8 @@ Backend cung cấp 2 điểm tiếp nhận chính là `POST /api/extract-content
   5. **Trích xuất lớp 3 (Jina Reader) & Lớp 4 (DOM Visible Text Fallback):** Nếu mọi bộ trích xuất cục bộ không đạt trên trang public (`http(s)` ngoài `localhost`/`127.0.0.1`), gọi đồng bộ `httpx` tới `https://r.jina.ai/{url}` (timeout **30 giây** cho bài viết) trong executor để lấy Markdown. Nếu Jina thất bại hoặc là trang local/dashboard không chuẩn `<article>`, chạy `_extract_visible_dom_fallback` bóc chữ hiển thị trong `article`/`main`/`.container`/`body` (>= 80 ký tự). Nếu vẫn không có dữ liệu → trả lỗi `CONTENT_NOT_FOUND`.
   6. **Kiểm chứng Giật tít & Tóm tắt AI (Multi-Provider LLM):**
      - Chạy heuristic `detect_headline_manipulation(title, text)` kiểm tra 3 nhóm thủ thuật: **cắt họ tên riêng đánh tráo khái niệm** (VD: *"Hà Châu Phi"* → *"cầu thủ châu Phi"*), **tin đồn thất thiệt bị bác bỏ trong bài**, và **ngôn từ giật gân câu view**.
-     - Cắt văn bản tối đa **30.000 ký tự**, ghép gợi ý hệ thống vào prompt bài viết, gọi `gemini_gateway` (timeout **20 giây**, hỗ trợ 8 provider; riêng Gemini có fallback `gemini-3.5-flash-lite` → `gemini-3.5-flash`).
-     - Kết quả đi qua **Bộ phân tích phản hồi AI (`gemini_parser`)** để tách `TIÊU ĐỀ:` (chuẩn hóa trung thực tiếng Việt), `CẢNH BÁO:` và 3 gạch đầu dòng (nhận cả `-`, `*`, `•` + fallback giữ dòng nội dung). Nếu AI tắt/lỗi, vẫn giữ cảnh báo heuristic `detect_headline_manipulation` (nếu phát hiện).
+     - Cắt văn bản tối đa **30.000 ký tự**, ghép gợi ý hệ thống vào prompt bài viết, gọi `llm_gateway` (timeout **20 giây**, hỗ trợ 8 provider; riêng Gemini có fallback `gemini-3.5-flash-lite` → `gemini-3.5-flash`).
+     - Kết quả đi qua **Bộ phân tích phản hồi AI (`llm_parser`)** để tách `TIÊU ĐỀ:` (chuẩn hóa trung thực tiếng Việt), `CẢNH BÁO:` và 3 gạch đầu dòng (nhận cả `-`, `*`, `•` + fallback giữ dòng nội dung). Nếu AI tắt/lỗi, vẫn giữ cảnh báo heuristic `detect_headline_manipulation` (nếu phát hiện).
 - **Đầu ra (`ContentExtractionResponse`):**
   ```json
   {
@@ -251,7 +251,7 @@ Backend cung cấp 2 điểm tiếp nhận chính là `POST /api/extract-content
 
 ---
 
-### 4.4 Luồng Xử lý Video (FR3.3 & FR3.4 — Không sử dụng Deep Scan Audio)
+### 4.4 Luồng Xử lý Video (FR3.3 & FR3.4)
 
 ```mermaid
 flowchart TD
@@ -260,7 +260,7 @@ flowchart TD
     ISYT -->|"Không (TikTok, Vimeo, FB...)"| GEN["oEmbed API -> OpenGraph HTML\n-> Tên tệp URL"]
 
     YT -->|"Có Transcript"| OK["Tóm tắt từ Transcript thực\nis_prediction = false\nGửi nội dung cho RAG Index"]
-    YT -->|"Tắt / Không có / Lỗi"| NOSUB["Không đọc được nội dung video\n(Không có Deep Scan Audio)"]
+    YT -->|"Tắt / Không có / Lỗi"| NOSUB["Không đọc được nội dung video\n(Chưa hỗ trợ phân tích âm thanh)"]
     GEN --> NOSUB
 
     NOSUB --> CHECK{"Có mô tả > 30 ký tự\nhoặc tiêu đề?"}
@@ -276,7 +276,7 @@ flowchart TD
      - Cắt phụ đề tối đa **10.000 ký tự**, gửi LLM qua gateway tóm tắt 3 ý chính kèm kiểm tra `CẢNH BÁO:` giật tít tiêu đề.
      - Kết quả có `is_prediction = false`, `extraction_note = null`, `text` chứa phụ đề đầy đủ → **tự động nạp vào ChromaDB để người dùng có thể hỏi đáp RAG ngay**.
   2. **Trường hợp 2 — Video không có phụ đề (tắt phụ đề, video lỗi phụ đề, hoặc TikTok/Vimeo/Facebook/Instagram/link `.mp4`):**
-     - **Giới hạn hiện tại (không dùng Deep Scan Audio):** Hệ thống **không tải luồng âm thanh và không phân tích nội dung nói trong video**. Với các link này, phần nội dung thực của video không thể đọc được.
+     - **Giới hạn hiện tại:** Hệ thống **không tải luồng âm thanh và không phân tích nội dung nói trong video**. Với các link này, phần nội dung thực của video không thể đọc được.
      - Hệ thống chỉ cố gắng thu thập metadata bề mặt:
        - YouTube: `oEmbed` kèm mã `extraction_note` = `"TRANSCRIPT_DISABLED"` | `"TRANSCRIPT_NOT_FOUND"` | `"TRANSCRIPT_ERROR"`.
        - Nền tảng khác: thử `oEmbed` → fallback tải HTML parse OpenGraph (`og:title`, `og:description`, giới hạn `512 KB`, timeout `8s`) → fallback lấy tên tệp từ đường dẫn URL, kèm mã `extraction_note` = `"TRANSCRIPT_NOT_AVAILABLE"`.
@@ -397,7 +397,7 @@ sequenceDiagram
     SW->>API: POST /api/rag/ask (Accept: text/event-stream)
     API->>Chroma: Embed câu hỏi + Truy xuất Top-3 chunks theo URL
     Chroma-->>API: Chunks ngữ cảnh (tối đa 12.000 ký tự)
-    API->>LLM: stream_gemini_sync(prompt) (Gemini / OpenAI-compatible / Anthropic)
+    API->>LLM: stream_llm_sync(prompt) (Gemini / OpenAI-compatible / Anthropic)
     loop Streaming từng đoạn văn bản
         LLM-->>API: Chunk text
         API-->>SW: SSE event token (data: {text})
@@ -465,7 +465,7 @@ sequenceDiagram
 
 ## 8. Tổng hợp Cơ chế Giao tiếp, Timeout & Ma trận Đầu vào / Đầu ra / Mã lỗi
 
-### 8.1 Tại sao mọi kết nối Extension ↔ Backend đều đi qua Service Worker?
+### 8.1 Định tuyến kết nối qua Service Worker
 
 1. **Vượt CORS & Content Security Policy (CSP):** Content Script chạy bên trong trang web của bên thứ ba (như TikTok, YouTube, trang báo); nhiều trang chặn kết nối tới `http://127.0.0.1:8000` bằng CSP. Background Service Worker chạy tách biệt nên gọi localhost tự do.
 2. **Kiểm soát bảo mật qua Whitelist (`ALLOWED_API_PATHS`) & Cô lập API Key:** Proxy chỉ chuyển tiếp đúng **7 đường dẫn POST** hợp lệ (`/api/check-url-safety`, `/api/check-phishing`, `/api/extract-content`, `/api/extract-content-from-html`, `/api/extract-product`, `/api/summarize-from-metadata`, `/api/rag/add-documents`) và từ chối đường dẫn lạ. Riêng nhóm endpoint cần AI (`API_PATHS_WITH_BYOK` và `/api/rag/ask`), Service Worker trực tiếp đọc cấu hình từ `chrome.storage.local` để gắn `gemini_api_key`, `llm_provider`, `llm_model`, `llm_base_url` — Content Script chỉ hỏi trạng thái `configured` (`hoverai-get-llm-status`) mà không bao giờ nhận chuỗi key thật.
@@ -494,7 +494,7 @@ sequenceDiagram
 | `SOURCE_CONTENT_EMPTY` | Backend Extractor | Trang trả HTML rỗng / yêu cầu đăng nhập / cần JavaScript. |
 | `SOURCE_TIMEOUT` / `SOURCE_UNAVAILABLE` | Backend Page Gateway | Trang đích phản hồi chậm (>10s) hoặc không kết nối được. |
 | `CONTENT_NOT_FOUND` | Backend Extractor | Cả Trafilatura, Newspaper3k và Jina Reader đều không bóc được nội dung có nghĩa. |
-| `TRANSCRIPT_DISABLED` / `NOT_FOUND` / `ERROR` / `NOT_AVAILABLE` | Backend Video Extractor | Video không có phụ đề; không đọc được nội dung nói (vì không dùng Deep Scan Audio), chuyển sang dự đoán metadata kèm cảnh báo hoặc báo thiếu dữ liệu. |
+| `TRANSCRIPT_DISABLED` / `NOT_FOUND` / `ERROR` / `NOT_AVAILABLE` | Backend Video Extractor | Video không có phụ đề; không đọc được nội dung nói (hệ thống không phân tích âm thanh), chuyển sang dự đoán metadata kèm cảnh báo hoặc báo thiếu dữ liệu. |
 | `GEMINI_API_KEY_REQUIRED` | Backend / RAG / Routes | Thiếu API key trong request và trong cấu hình môi trường. |
 | `RAG_DOCUMENT_EMPTY` / `RAG_QUESTION_EMPTY` | Backend RAG Service | Văn bản đầu vào hoặc câu hỏi rỗng sau khi chuẩn hóa. |
 | `RAG_CONNECTION_CLOSED` / `RAG_STREAM_TIMEOUT` | Extension RAG Service | Ngắt port Service Worker trước khi xong hoặc quá hạn stream; kết thúc bóng chat với thông báo lỗi. |

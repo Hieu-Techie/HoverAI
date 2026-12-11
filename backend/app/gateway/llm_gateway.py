@@ -1,5 +1,3 @@
-"""Multi-provider LLM Gateway (Gemini, OpenAI, Anthropic Claude, OpenRouter, Groq, DeepSeek, Ollama, Custom)."""
-
 import asyncio
 import contextvars
 import json
@@ -12,7 +10,7 @@ from google import genai
 from app.config import settings
 
 logger = logging.getLogger(__name__)
-GEMINI_MODEL = settings.gemini.model
+GEMINI_MODEL = settings.llm.model
 
 _llm_request_ctx: contextvars.ContextVar[Dict[str, str]] = contextvars.ContextVar(
     "hoverai_llm_request_ctx",
@@ -25,7 +23,6 @@ def set_llm_request_config(
     model: Optional[str] = None,
     base_url: Optional[str] = None,
 ) -> None:
-    """Bind per-request LLM provider/model/base_url in the current async context."""
     _llm_request_ctx.set(
         {
             "provider": (provider or "").strip().lower(),
@@ -36,13 +33,12 @@ def set_llm_request_config(
 
 
 def get_llm_request_config() -> Dict[str, str]:
-    """Return the active per-request LLM configuration dictionary."""
     return dict(_llm_request_ctx.get() or {})
 
 
 def _detect_provider(api_key: Optional[str], explicit_provider: Optional[str] = None) -> str:
     ctx = get_llm_request_config()
-    provider = (explicit_provider or ctx.get("provider") or settings.gemini.provider or "gemini").strip().lower()
+    provider = (explicit_provider or ctx.get("provider") or settings.llm.provider or "gemini").strip().lower()
     if provider and provider != "gemini":
         return provider
 
@@ -59,28 +55,27 @@ def _detect_provider(api_key: Optional[str], explicit_provider: Optional[str] = 
 
 
 def resolve_llm_key(api_key: Optional[str] = None, explicit_provider: Optional[str] = None) -> Optional[str]:
-    """Resolve BYOK API key with fallback to settings, or local placeholder for Ollama."""
     provider = _detect_provider(api_key, explicit_provider)
-    key = (api_key or "").strip() or settings.gemini.api_key
+    key = (api_key or "").strip() or settings.llm.api_key
     if not key and provider == "ollama":
-        return settings.gemini.ollama_default_key
+        return settings.llm.ollama_default_key
     return key or None
 
 
 def _resolve_base_url(provider: str, explicit_base_url: Optional[str] = None) -> str:
     ctx = get_llm_request_config()
-    custom_url = (explicit_base_url or ctx.get("base_url") or settings.gemini.base_url or "").strip()
+    custom_url = (explicit_base_url or ctx.get("base_url") or settings.llm.base_url or "").strip()
     if custom_url:
         return custom_url.rstrip("/")
 
     provider_urls = {
-        "openai": settings.gemini.openai_base_url,
-        "anthropic": settings.gemini.anthropic_base_url,
-        "openrouter": settings.gemini.openrouter_base_url,
-        "groq": settings.gemini.groq_base_url,
-        "deepseek": settings.gemini.deepseek_base_url,
-        "ollama": settings.gemini.ollama_base_url,
-        "custom": settings.gemini.openai_base_url,
+        "openai": settings.llm.openai_base_url,
+        "anthropic": settings.llm.anthropic_base_url,
+        "openrouter": settings.llm.openrouter_base_url,
+        "groq": settings.llm.groq_base_url,
+        "deepseek": settings.llm.deepseek_base_url,
+        "ollama": settings.llm.ollama_base_url,
+        "custom": settings.llm.openai_base_url,
     }
     return provider_urls.get(provider, "").rstrip("/")
 
@@ -90,7 +85,7 @@ def _resolve_model(provider: str, explicit_model: Optional[str] = None) -> str:
     chosen = (explicit_model or ctx.get("model") or "").strip()
     if chosen:
         return chosen
-    return settings.gemini.model
+    return settings.llm.model
 
 
 def _is_retryable_model_error(error: Exception) -> bool:
@@ -99,10 +94,10 @@ def _is_retryable_model_error(error: Exception) -> bool:
 
 
 def _model_chain(model: Optional[str] = None) -> List[str]:
-    start_model = (model or "").strip() or settings.gemini.model
+    start_model = (model or "").strip() or settings.llm.model
     return [start_model] + [
         candidate
-        for candidate in settings.gemini.fallback_models
+        for candidate in settings.llm.fallback_models
         if candidate != start_model
     ]
 
@@ -112,7 +107,6 @@ def generate_content_sync(
     contents: Any,
     model: Optional[str] = None,
 ) -> str:
-    """Generate content on Gemini using the configured model fallback chain."""
     last_error: Optional[Exception] = None
     for attempt_model in _model_chain(model):
         try:
@@ -136,7 +130,7 @@ def _call_openai_compatible_sync(
 ) -> str:
     endpoint = f"{base_url.rstrip('/')}/chat/completions"
     headers = {"Content-Type": "application/json"}
-    if api_key and api_key != settings.gemini.ollama_default_key:
+    if api_key and api_key != settings.llm.ollama_default_key:
         headers["Authorization"] = f"Bearer {api_key}"
 
     payload = {
@@ -144,7 +138,7 @@ def _call_openai_compatible_sync(
         "messages": [{"role": "user", "content": prompt}],
         "stream": False,
     }
-    with httpx.Client(timeout=settings.gemini.timeout_seconds) as client:
+    with httpx.Client(timeout=settings.llm.timeout_seconds) as client:
         response = client.post(endpoint, headers=headers, json=payload)
         response.raise_for_status()
         data = response.json()
@@ -163,7 +157,7 @@ def _stream_openai_compatible_sync(
 ) -> Iterator[str]:
     endpoint = f"{base_url.rstrip('/')}/chat/completions"
     headers = {"Content-Type": "application/json", "Accept": "text/event-stream"}
-    if api_key and api_key != settings.gemini.ollama_default_key:
+    if api_key and api_key != settings.llm.ollama_default_key:
         headers["Authorization"] = f"Bearer {api_key}"
 
     payload = {
@@ -171,7 +165,7 @@ def _stream_openai_compatible_sync(
         "messages": [{"role": "user", "content": prompt}],
         "stream": True,
     }
-    with httpx.Client(timeout=settings.gemini.timeout_seconds) as client:
+    with httpx.Client(timeout=settings.llm.timeout_seconds) as client:
         with client.stream("POST", endpoint, headers=headers, json=payload) as response:
             response.raise_for_status()
             for raw_line in response.iter_lines():
@@ -202,15 +196,15 @@ def _call_anthropic_sync(
     endpoint = f"{base_url.rstrip('/')}/messages"
     headers = {
         "x-api-key": api_key,
-        "anthropic-version": settings.gemini.anthropic_version,
+        "anthropic-version": settings.llm.anthropic_version,
         "content-type": "application/json",
     }
     payload = {
         "model": model,
-        "max_tokens": settings.gemini.anthropic_max_tokens,
+        "max_tokens": settings.llm.anthropic_max_tokens,
         "messages": [{"role": "user", "content": prompt}],
     }
-    with httpx.Client(timeout=settings.gemini.timeout_seconds) as client:
+    with httpx.Client(timeout=settings.llm.timeout_seconds) as client:
         response = client.post(endpoint, headers=headers, json=payload)
         response.raise_for_status()
         data = response.json()
@@ -228,17 +222,17 @@ def _stream_anthropic_sync(
     endpoint = f"{base_url.rstrip('/')}/messages"
     headers = {
         "x-api-key": api_key,
-        "anthropic-version": settings.gemini.anthropic_version,
+        "anthropic-version": settings.llm.anthropic_version,
         "content-type": "application/json",
         "accept": "text/event-stream",
     }
     payload = {
         "model": model,
-        "max_tokens": settings.gemini.anthropic_max_tokens,
+        "max_tokens": settings.llm.anthropic_max_tokens,
         "messages": [{"role": "user", "content": prompt}],
         "stream": True,
     }
-    with httpx.Client(timeout=settings.gemini.timeout_seconds) as client:
+    with httpx.Client(timeout=settings.llm.timeout_seconds) as client:
         with client.stream("POST", endpoint, headers=headers, json=payload) as response:
             response.raise_for_status()
             for raw_line in response.iter_lines():
@@ -257,14 +251,13 @@ def _stream_anthropic_sync(
                     continue
 
 
-def call_gemini_sync(
+def call_llm_sync(
     api_key: str,
     prompt: str,
     model: Optional[str] = None,
     provider: Optional[str] = None,
     base_url: Optional[str] = None,
 ) -> str:
-    """Blocking text generation supporting Gemini, OpenAI-compatible, Anthropic, and Ollama."""
     eff_provider = _detect_provider(api_key, provider)
     eff_model = _resolve_model(eff_provider, model)
     eff_base_url = _resolve_base_url(eff_provider, base_url)
@@ -277,14 +270,13 @@ def call_gemini_sync(
     return generate_content_sync(genai.Client(api_key=api_key), prompt, eff_model)
 
 
-def stream_gemini_sync(
+def stream_llm_sync(
     api_key: str,
     prompt: str,
     model: Optional[str] = None,
     provider: Optional[str] = None,
     base_url: Optional[str] = None,
 ) -> Iterator[str]:
-    """Yield streaming text chunks from the configured LLM provider."""
     eff_provider = _detect_provider(api_key, provider)
     eff_model = _resolve_model(eff_provider, model)
     eff_base_url = _resolve_base_url(eff_provider, base_url)
@@ -318,7 +310,7 @@ def stream_gemini_sync(
     raise RuntimeError(f"Tất cả Gemini models streaming đều thất bại. Lỗi cuối: {last_error}") from last_error
 
 
-async def call_gemini_async(
+async def call_llm_async(
     api_key: str,
     prompt: str,
     timeout: Optional[int] = None,
@@ -326,8 +318,7 @@ async def call_gemini_async(
     provider: Optional[str] = None,
     base_url: Optional[str] = None,
 ) -> Optional[str]:
-    """Async wrapper for text generation that does not block the event loop."""
-    effective_timeout = timeout if timeout is not None else settings.gemini.timeout_seconds
+    effective_timeout = timeout if timeout is not None else settings.llm.timeout_seconds
     ctx = get_llm_request_config()
     eff_provider = provider or ctx.get("provider") or None
     eff_model = model or ctx.get("model") or None
@@ -337,7 +328,7 @@ async def call_gemini_async(
         return await asyncio.wait_for(
             loop.run_in_executor(
                 None,
-                call_gemini_sync,
+                call_llm_sync,
                 api_key,
                 prompt,
                 eff_model,

@@ -1,9 +1,7 @@
-"""Prompt templates for contextual RAG answers."""
 from typing import Dict, List
 from app.config import settings
 
 def build_rag_ask_prompt(question: str, chunks: List[Dict]) -> str:
-    """Build a grounded Vietnamese answer prompt from retrieved chunks."""
     context_parts = []
     context_length = 0
     for index, chunk in enumerate(chunks, start=1):

@@ -1,5 +1,3 @@
-"""FR4.1: chunk extracted documents, embed them, and persist them in ChromaDB."""
-
 import asyncio
 import hashlib
 import threading
@@ -9,10 +7,10 @@ from app.config import settings
 from app.gateway.chroma_gateway import query_documents as query_chroma_documents
 from app.gateway.chroma_gateway import upsert_documents
 from app.gateway.embedder_gateway import embed_documents, embed_query
-from app.gateway.gemini_gateway import (
+from app.gateway.llm_gateway import (
     get_llm_request_config,
     resolve_llm_key,
-    stream_gemini_sync,
+    stream_llm_sync,
 )
 from app.prompts.rag_prompts import build_rag_ask_prompt
 
@@ -26,11 +24,6 @@ class RagQueryError(RuntimeError):
 
 
 def chunk_text(text: str) -> List[str]:
-    """Split text into overlapping token-sized chunks.
-
-    Whitespace-separated tokens are used deliberately so chunking remains
-    deterministic and does not load the embedding model twice.
-    """
     tokens = text.split()
     if not tokens:
         return []
@@ -67,7 +60,6 @@ async def add_document(
     title: str,
     content_type: str,
 ) -> Dict[str, Any]:
-    """Index one extracted document and return counts for the caller."""
     chunks = chunk_text(text)
     if not chunks:
         raise RagIndexingError("RAG_DOCUMENT_EMPTY")
@@ -100,12 +92,10 @@ async def add_document(
 
 
 def _distance_to_score(distance: float) -> float:
-    """Convert Chroma distance to a stable relevance score in [0, 1]."""
     return max(0.0, min(1.0, 1.0 / (1.0 + max(0.0, distance))))
 
 
 async def query_documents(question: str, url: str = "") -> Dict[str, Any]:
-    """Embed a question and retrieve its nearest indexed chunks."""
     normalized_question = question.strip()
     if not normalized_question:
         raise RagQueryError("RAG_QUESTION_EMPTY")
@@ -136,7 +126,6 @@ async def stream_answer(
     url: str = "",
     api_key: Optional[str] = None,
 ) -> AsyncIterator[str]:
-    """Retrieve context and stream a grounded LLM answer."""
     key = resolve_llm_key(api_key)
     if not key:
         raise RagQueryError("GEMINI_API_KEY_REQUIRED")
@@ -153,7 +142,7 @@ async def stream_answer(
 
     def _worker() -> None:
         try:
-            for chunk in stream_gemini_sync(
+            for chunk in stream_llm_sync(
                 key,
                 prompt,
                 model=llm_ctx.get("model") or None,

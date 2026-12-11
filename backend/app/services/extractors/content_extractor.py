@@ -18,13 +18,10 @@ from app.gateway.reader_gateway import (
 )
 
 class ContentExtractionError(Exception):
-    """FR3.1: lỗi có mã để route trả nguyên nhân phù hợp cho client."""
-
     pass
 
 
 def _is_bot_challenge(html: str) -> bool:
-    """FR3.1: nhận diện một số trang challenge thay vì coi chúng là bài viết."""
     lowered_html = html.lower()
     visible_text = BeautifulSoup(html, "html.parser").get_text(" ", strip=True)
     return (
@@ -35,14 +32,12 @@ def _is_bot_challenge(html: str) -> bool:
 
 
 def _is_empty_document(html: str) -> bool:
-    """FR3.1: nhận diện response chỉ có menu hoặc document chưa có nội dung."""
     soup = BeautifulSoup(html, "html.parser")
     visible_text = soup.get_text(" ", strip=True)
     return len(soup.select("p")) == 0 and len(visible_text) < settings.extraction.min_visible_text_chars
 
 
 def _is_low_quality_content(text: str, html: str) -> bool:
-    """FR3.1: nhận diện output thiên về menu thay vì nội dung chính."""
     soup = BeautifulSoup(html, "html.parser")
     text_length = len(text.strip())
     navigation_elements = len(soup.select("nav, header, footer, aside"))
@@ -52,7 +47,6 @@ def _is_low_quality_content(text: str, html: str) -> bool:
         for element in soup.select("nav, header, footer, aside")
     )
 
-    # Một bài ngắn vẫn hợp lệ; chỉ loại khi nó đi kèm nhiều cấu trúc điều hướng.
     if text_length < settings.extraction.low_quality_short_text_chars and (
         navigation_elements >= settings.extraction.low_quality_min_nav_elements
         or link_elements >= settings.extraction.low_quality_min_link_elements
@@ -65,7 +59,6 @@ def _is_low_quality_content(text: str, html: str) -> bool:
     )
 
 async def _fetch_html(url: str) -> str:
-    """FR3.1: tải HTML, giới hạn kích thước và retry response rỗng/challenge."""
     max_html = settings.extraction.max_html_bytes
     max_retries = settings.extraction.fetch_max_retries
     for attempt in range(max_retries):
@@ -96,7 +89,6 @@ async def _fetch_html(url: str) -> str:
 
 
 async def _extract_with_jina(url: str) -> Optional[Dict[str, Any]]:
-    """FR3.1: fallback cuối dùng jina_reader khi nguồn/parser local thất bại."""
     markdown = await fetch_jina_markdown(url, timeout=JINA_TIMEOUT_ARTICLE)
     if not markdown:
         return None
@@ -111,7 +103,6 @@ async def _extract_with_jina(url: str) -> Optional[Dict[str, Any]]:
     }
 
 def _metadata_to_dict(html: str) -> Dict[str, Optional[str]]:
-    """FR3.1: lấy author, date, description, site, category và tags."""
     metadata = extract_metadata(html)
     if metadata is None:
         return {}
@@ -125,7 +116,6 @@ def _metadata_to_dict(html: str) -> Dict[str, Optional[str]]:
     }
 
 def _extract_with_trafilatura(html: str) -> Optional[Dict[str, Any]]:
-    """FR3.1: ưu tiên Trafilatura để loại menu, footer, quảng cáo và lấy bài chính."""
     text = trafilatura.extract(
         html,
         include_comments=False,
@@ -146,7 +136,6 @@ def _extract_with_trafilatura(html: str) -> Optional[Dict[str, Any]]:
     }
 
 def _extract_with_newspaper(url: str, html: str) -> Optional[Dict[str, Any]]:
-    """FR3.1: fallback Newspaper3k khi Trafilatura không lấy được nội dung."""
     if Article is None:
         return None
     article = Article(url)
@@ -178,7 +167,6 @@ def _extract_with_newspaper(url: str, html: str) -> Optional[Dict[str, Any]]:
     }
 
 def _extract_visible_dom_fallback(html: str) -> Optional[Dict[str, Any]]:
-    """FR3.1: fallback bóc văn bản hiển thị từ DOM khi trang là dashboard/landing page không chuẩn thẻ <article>."""
     soup = BeautifulSoup(html, "html.parser")
     title = soup.title.string.strip() if (soup.title and soup.title.string) else ""
     for tag in soup.select("script, style, noscript, nav, footer"):
@@ -196,7 +184,6 @@ def _extract_visible_dom_fallback(html: str) -> Optional[Dict[str, Any]]:
 
 
 async def extract_article_content(url: str) -> Dict[str, Any]:
-    """FR3.1: luồng backend tự tải URL rồi trích xuất bài viết."""
     try:
         html = await _fetch_html(url)
         return await extract_article_content_from_html(url, html)
@@ -210,7 +197,6 @@ async def extract_article_content(url: str) -> Dict[str, Any]:
 async def extract_article_content_from_html(
     url: str, html: str, page_title: str = ""
 ) -> Dict[str, Any]:
-    """FR3.1: luồng ưu tiên cho extension với HTML đã được trình duyệt render."""
     if not html.strip():
         raise ContentExtractionError("HTML_EMPTY")
     if len(html.encode("utf-8")) > settings.extraction.max_html_bytes:

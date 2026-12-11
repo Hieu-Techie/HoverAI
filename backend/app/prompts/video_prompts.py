@@ -1,5 +1,3 @@
-"""Gemini prompts for video summarization."""
-
 from app.config import settings
 
 
@@ -10,7 +8,6 @@ def build_video_summary_prompt(
     is_auto_generated: bool = False,
     platform: str = "YouTube",
 ) -> str:
-    """Build the prompt used when a transcript is available."""
     channel_line = f"Kênh: {channel}\n" if channel else ""
     auto_note = " (phụ đề tự động — có thể có lỗi)" if is_auto_generated else ""
     trimmed = transcript[:settings.extraction.transcript_max_chars]
@@ -40,7 +37,6 @@ def build_video_description_prompt(
     channel: str = "",
     platform: str = "video",
 ) -> str:
-    """Build the prompt used when only a video description is available."""
     channel_line = f"Kênh: {channel}\n" if channel else ""
     trimmed = description[:settings.extraction.description_max_chars]
 
@@ -68,7 +64,6 @@ def build_video_metadata_only_prompt(
     channel: str = "",
     platform: str = "video",
 ) -> str:
-    """Build the fallback prompt when only video metadata is available."""
     channel_line = f"Kênh: {channel}\n" if channel else ""
     return (
         f"Bạn là trợ lý phân tích video phục vụ người Việt Nam.\n\n"

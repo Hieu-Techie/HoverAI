@@ -67,7 +67,6 @@ chatInput.addEventListener('keypress', (event) => {
     if (event.key === 'Enter') handleChat();
 });
 historyBtn.addEventListener('click', () => {
-    // FR5.2: Mở Options Page (Dashboard) của extension.
     chrome.runtime.sendMessage({ type: 'hoverai-open-options' });
 });
 

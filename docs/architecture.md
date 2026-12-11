@@ -1,8 +1,8 @@
 # HoverAI — Tài liệu Kiến trúc Hệ thống
 
-> **Phiên bản báo cáo:** 2.1.0  
+> **Phiên bản:** 2.1.0  
 > **Cập nhật:** 2026-11-18  
-> **Phạm vi triển khai:** Module 1 (UI & Sự kiện) ✅ | Module 2 (Bảo mật Liên kết) ✅ | Module 3 (Trích xuất, Kiểm chứng Giật tít & Tóm tắt Nội dung — không bao gồm Deep Scan Audio) ✅ | Module 4 (Hỏi đáp Ngữ cảnh RAG) ✅ | Module 5 (Quản lý Tri thức & Dashboard Multi-Model BYOK) ✅
+> **Phạm vi triển khai:** Module 1 (UI & Sự kiện) | Module 2 (Bảo mật Liên kết) | Module 3 (Trích xuất, Kiểm chứng Giật tít & Tóm tắt Nội dung) | Module 4 (Hỏi đáp Ngữ cảnh RAG) | Module 5 (Quản lý Tri thức & Dashboard Multi-Model BYOK)
 
 ---
 
@@ -17,7 +17,7 @@
 - **Tri thức phi tập trung & Cô lập khóa API:** Lịch sử phân tích và cấu hình AI (hỗ trợ Gemini, OpenAI, Anthropic Claude, DeepSeek, Groq, OpenRouter, Ollama local hoặc Custom OpenAI-compatible) được lưu cục bộ trong `chrome.storage.local`. Chuỗi API key chỉ được đọc và gắn vào request bởi Background Service Worker, không lộ vào bộ nhớ tab web (Content Script).
 - **Phân tích theo ngữ cảnh tức thời:** Người dùng giữ `Alt + Hover` vào bất kỳ liên kết nào để xem đánh giá an toàn, cảnh báo giật tít/đánh tráo khái niệm, bản tóm tắt tiếng Việt và hỏi đáp trực tiếp trên nội dung vừa trích xuất.
 
-### 1.2 Kiến trúc của dự án thuộc loại kiến trúc nào?
+### 1.2 Mô hình kiến trúc hệ thống
 
 Ở các góc độ thiết kế khác nhau, HoverAI kết hợp 3 mô hình kiến trúc chính:
 
@@ -110,7 +110,7 @@ flowchart TD
             end
 
             subgraph RagDomain["Nghiệp vụ Hỏi đáp Ngữ cảnh (RAG)"]
-                ChunkerSvc["Bộ Phân mảnh Văn bản\n(512 token, Overlap 10 phần trăm)"]
+                ChunkerSvc["Bộ Phân mảnh Văn bản\n(512 token, Overlap 10%)"]
                 RagPipeline["Bộ Điều phối RAG\n(Index, Semantic Retrieval, Stream Answer)"]
             end
         end
@@ -120,7 +120,7 @@ flowchart TD
         end
 
         subgraph Gateways["Tầng Cổng Kết nối Ngoài (API Gateways)"]
-            GeminiGW["Cổng LLM Đa nhà cung cấp\n(Gemini, OpenAI, Claude, DeepSeek, Groq, OpenRouter, Ollama)"]
+            LlmGW["Cổng LLM Đa nhà cung cấp\n(Gemini, OpenAI, Claude, DeepSeek, Groq, OpenRouter, Ollama)"]
             SafeGW["Cổng Google Safe Browsing"]
             ReaderGW["Cổng Jina Reader\n(Render SPA thành Markdown)"]
             TranscriptGW["Cổng YouTube Transcript"]
@@ -135,7 +135,7 @@ flowchart TD
 
     subgraph External["Dịch vụ Bên ngoài & AI"]
         SafeBrowsingAPI["Google Safe Browsing API v4"]
-        GeminiAPI["Nhà cung cấp LLM\n(Gemini, OpenAI, Claude, DeepSeek, Groq, OpenRouter, Ollama)"]
+        LlmAPI["Nhà cung cấp LLM\n(Gemini, OpenAI, Claude, DeepSeek, Groq, OpenRouter, Ollama)"]
         JinaAPI["Jina Reader Service"]
         YouTubeAPI["YouTube Transcript Service"]
         PublicWeb["Trang Web Công khai & API oEmbed"]
@@ -195,13 +195,13 @@ flowchart TD
     ArticleExt <--> PageGW & ReaderGW
     ProductExt <--> PageGW & ReaderGW
     VideoExt <--> TranscriptGW & VideoMetaGW
-    ArticleSum & ProductSum & VideoSum & RagPipeline <-->|"Prompt / Văn bản & Token Stream"| GeminiGW
+    ArticleSum & ProductSum & VideoSum & RagPipeline <-->|"Prompt / Văn bản & Token Stream"| LlmGW
     RagPipeline <-->|"Văn bản / Vectors"| EmbedGW
     RagPipeline <-->|"Upsert & Query / Top-3 Chunks"| ChromaGW
 
     %% Gateways <-> External / VectorDB (2 chiều)
     SafeGW <-->|"Check URL / Kết quả đe dọa"| SafeBrowsingAPI
-    GeminiGW <-->|"Request / Response & Stream"| GeminiAPI
+    LlmGW <-->|"Request / Response & Stream"| LlmAPI
     ReaderGW <-->|"URL / Markdown"| JinaAPI
     TranscriptGW <-->|"Video ID / Phụ đề"| YouTubeAPI
     PageGW & VideoMetaGW <-->|"HTTP GET / HTML & oEmbed"| PublicWeb
@@ -459,7 +459,7 @@ flowchart TD
     ECOM -->|"Cập nhật giá, đánh giá, ảnh\n(+ Gọi tóm tắt bổ sung nếu thiếu Summary)"| DONE
 ```
 
-### 5.4 Pipeline Xử lý Video (Không sử dụng Deep Scan Audio)
+### 5.4 Pipeline Xử lý Video
 
 ```mermaid
 flowchart TD
@@ -468,7 +468,7 @@ flowchart TD
     YT -->|"Sai (TikTok, Vimeo, Facebook...)"| META["Lấy Metadata Video\n(oEmbed API -> OpenGraph HTML -> Tên tệp URL)"]
 
     TRANS -->|"Có phụ đề"| REAL["Có nội dung thực (is_prediction = false)\nTóm tắt chính xác từ Transcript\n-> Trả về Popup + Cho phép nạp RAG Hỏi đáp"]
-    TRANS -->|"Tắt / Không có / Lỗi phụ đề"| NO_SUB["Không đọc được nội dung thực của video\n(Deep Scan Audio tạm dừng để phát triển sau)"]
+    TRANS -->|"Tắt / Không có / Lỗi phụ đề"| NO_SUB["Không đọc được nội dung thực của video\n(Chưa hỗ trợ phân tích âm thanh)"]
     META --> NO_SUB
 
     NO_SUB --> HAS_META{"Lấy được Mô tả (>30 ký tự)\nhoặc Tiêu đề video?"}
@@ -476,7 +476,7 @@ flowchart TD
     HAS_META -->|"Không có dữ liệu"| EMPTY["Trả thông báo không thể lấy nội dung video về Popup"]
 ```
 
-> **Ghi chú phạm vi báo cáo:** Với các video không có phụ đề (tắt phụ đề hoặc nền tảng như TikTok/Facebook/Vimeo không cung cấp transcript công khai), hệ thống hiện **không tải và phân tích luồng âm thanh** (chức năng Deep Scan Audio được tách ra khỏi bản báo cáo để hoàn thiện ở giai đoạn sau). Trong trường hợp này, hệ thống chỉ trích xuất metadata bề mặt nếu có và trả thông báo/cảnh báo dự đoán rõ ràng lên giao diện Popup.
+> **Lưu ý:** Với các video không có phụ đề (tắt phụ đề hoặc nền tảng như TikTok/Facebook/Vimeo không cung cấp transcript công khai), hệ thống **không tải và phân tích luồng âm thanh**. Trong trường hợp này, hệ thống chỉ trích xuất metadata bề mặt nếu có và trả thông báo/cảnh báo dự đoán rõ ràng lên giao diện Popup.
 
 ---
 
@@ -559,7 +559,7 @@ flowchart TD
 
 ---
 
-## 8. Tham chiếu API Endpoints (Phạm vi Báo cáo)
+## 8. Tham chiếu API Endpoints
 
 | Phương thức | Endpoint | Nhiệm vụ | Module |
 |---|---|---|---|
@@ -583,7 +583,7 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-    subgraph LocalMachine["Máy Người Dùng (100 phần trăm Local)"]
+    subgraph LocalMachine["Máy Người Dùng (Local)"]
         USER(["Người dùng"])
         CHROME["Trình duyệt Chrome\n(Extension MV3 + Popup + Dashboard + Storage Cục bộ)"]
         BACKEND["Máy chủ FastAPI Cục bộ\n(127.0.0.1:8000)"]
@@ -622,4 +622,4 @@ flowchart LR
 | Lấy HTML trang web | Ưu tiên Extension fetch bằng Cookie, dự phòng Backend + Jina Reader + DOM Fallback | Vượt qua các trang SPA hoặc trang yêu cầu phiên đăng nhập cá nhân trên trình duyệt |
 | Vector Search & Embedding | ChromaDB + `all-MiniLM-L6-v2` chạy cục bộ | Tiết kiệm chi phí API embedding, không đẩy dữ liệu thô ra cloud ngoài bước tóm tắt/hỏi đáp |
 | Truyền tải Chat RAG | Service Worker Long-lived Port + `ready` Handshake + Keepalive 20s + Chờ Index | Tránh timeout request ngắn, tránh lỗi SW MV3 ngủ đông và ngăn truy vấn trước khi tài liệu index xong |
-| Phân tích âm thanh Video (Deep Scan) | Tạm gác sang giai đoạn phát triển sau | Tập trung đảm bảo độ ổn định cho các luồng lõi phục vụ báo cáo; video không phụ đề chỉ xử lý ở mức metadata |
+| Phân tích âm thanh Video | Chưa hỗ trợ | Video không phụ đề chỉ xử lý ở mức metadata |

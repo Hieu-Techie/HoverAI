@@ -128,7 +128,7 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000
 ### Client–Server Isolation & BYOK Security
 
 - **Chrome Extension (4-Layer Content Scripts + Service Worker Proxy):** Content scripts injected into webpages (`config` → `utils` → `services` → `views` → `controllers`) never read raw API keys and never call localhost directly. `background.js` enforces an `ALLOWED_API_PATHS` whitelist (7 POST routes) plus a long-lived SSE port (`hoverai-rag-chat`), injecting stored BYOK keys from `chrome.storage.local` right before forwarding requests to `http://127.0.0.1:8000`.
-- **FastAPI Backend (4 Layers & 8 Gateways):** Separates thin routers (`routes/`, 3 routers), Pydantic v2 schemas (`models/`, 6 modules), domain services (`services/`, 7 subpackages), prompt builders (`prompts/`, 4 modules), and external/local adapters (`gateway/`, isolating 100% of external SDKs across 8 gateways: `chroma`, `embedder`, `gemini`, `page`, `reader`, `safebrowsing`, `transcript`, `video`).
+- **FastAPI Backend (4 Layers & 8 Gateways):** Separates thin routers (`routes/`, 3 routers), Pydantic v2 schemas (`models/`, 6 modules), domain services (`services/`, 7 subpackages), prompt builders (`prompts/`, 4 modules), and external/local adapters (`gateway/`, isolating 100% of external SDKs across 8 gateways: `chroma`, `embedder`, `llm`, `page`, `reader`, `safebrowsing`, `transcript`, `video`).
 
 ### Local Embedding & Vector Store
 
@@ -158,11 +158,11 @@ All `11` HTTP and SSE routes exposed on `http://127.0.0.1:8000`:
 Run the full automated architecture audit, unit/E2E suite (7 suites, `52` test cases), and real-CPU performance benchmarks:
 
 ```powershell
-.\backend\venv\Scripts\python.exe run_test_and_benchmark.py
+.\backend\venv\Scripts\python.exe benchmarks/run_test_and_benchmark.py
 ```
 
 The report is written to:
-- [TEST_AND_BENCHMARK.md](TEST_AND_BENCHMARK.md)
+- [benchmarks/TEST_AND_BENCHMARK.md](benchmarks/TEST_AND_BENCHMARK.md)
 
 Run the reproducible experimental benchmark (`E1–E4` offline, add `--llm` for live Gemini evaluation `E5–E6`):
 
@@ -175,7 +175,7 @@ Statistical results are written to:
 
 ## 📊 Current Metrics
 
-- **System & Architecture Audit (`run_test_and_benchmark.py`):** `52/52 PASS (0 FAIL)` (`19` architecture rules, `76/76` `.env.example` settings synchronized with `config.py`, `0` violations).
+- **System & Architecture Audit (`benchmarks/run_test_and_benchmark.py`):** `52/52 PASS (0 FAIL)` (architecture & boundary checks, `76/76` `.env.example` settings synchronized with `config.py`, `0` violations).
 - **Anti-Phishing (in-scope `n = 83`):** `F1 = 0.81`, `FPR = 0.24` (`57.9%` lower false positive rate vs. exact-host baseline, McNemar `p = 0.0192`).
 - **Clickbait & Concept-Swap (`n = 36`):** `F1 = 1.00`, `Recall = 1.00`, `FPR = 0.00` (`p < 0.0001`).
 - **Article Extraction (`72` HTML pages):** `Token-F1 = 0.967`, `Contamination = 0.000` (median `17.72 ms/page`).
@@ -191,8 +191,6 @@ HoverAI/
 |- LICENSE                          # MIT License (Copyright © 2026 Hieu-Techie)
 |- README.md                        # English documentation (this file)
 |- README.vi.md                     # Vietnamese documentation
-|- run_test_and_benchmark.py        # Automated test suite (52 TCs) & performance benchmark
-|- TEST_AND_BENCHMARK.md            # Generated test & benchmark report
 |- backend/
 |  |- requirements.txt
 |  |- app/
@@ -213,10 +211,13 @@ HoverAI/
 |     |- services/                  # backend, page, shop, storage, rag services
 |     |- views/                     # popup_view, result_view
 |     |- controllers/               # analysis_controller, interaction_controller
-|- benchmarks/research/
-|  |- run_research_benchmark.py     # Reproducible scientific benchmark runner
-|  |- RESEARCH_REPORT.md            # Statistical tables (95% Bootstrap CI, McNemar)
-|  |- datasets/                     # SHA-256 verified datasets
+|- benchmarks/
+|  |- run_test_and_benchmark.py     # Automated test suite (52 TCs) & performance benchmark
+|  |- TEST_AND_BENCHMARK.md         # Generated test & benchmark report
+|  |- research/
+|     |- run_research_benchmark.py  # Reproducible scientific benchmark runner
+|     |- RESEARCH_REPORT.md         # Statistical tables (95% Bootstrap CI, McNemar)
+|     |- datasets/                  # SHA-256 verified datasets
 |- test_pages/                      # 7 local HTML evaluation fixtures (/test-pages)
 |- docs/
    |- architecture.md               # Detailed layered architecture (Vietnamese)
@@ -235,14 +236,14 @@ HoverAI/
 
 - [docs/architecture.md](docs/architecture.md) — Detailed layered architecture & system diagrams (Vietnamese)
 - [docs/flow_explanation.md](docs/flow_explanation.md) — End-to-end execution flows, timeouts & error codes (Vietnamese)
-- [TEST_AND_BENCHMARK.md](TEST_AND_BENCHMARK.md) — Automated test & CPU benchmark report (`52/52 PASS`)
+- [benchmarks/TEST_AND_BENCHMARK.md](benchmarks/TEST_AND_BENCHMARK.md) — Automated test & CPU benchmark report (`52/52 PASS`)
 - [benchmarks/research/RESEARCH_REPORT.md](benchmarks/research/RESEARCH_REPORT.md) — Statistical experimental evaluation report
 
 ## 🤝 Contributing
 
 Contributions via Pull Requests and Issues are welcome:
 - Review [docs/architecture.md](docs/architecture.md) and [docs/flow_explanation.md](docs/flow_explanation.md) before modifying backend/frontend modules to preserve layer and `gateway/` boundaries.
-- Run `.\backend\venv\Scripts\python.exe run_test_and_benchmark.py` and confirm `52/52 PASS` with `0` rule violations.
+- Run `.\backend\venv\Scripts\python.exe benchmarks/run_test_and_benchmark.py` and confirm `52/52 PASS` with `0` rule violations.
 - Never commit `.env` or real API keys.
 
 ## 📝 License

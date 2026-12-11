@@ -128,7 +128,7 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000
 ### Kiến trúc Client–Server & Cô lập khóa API
 
 - **Chrome Extension (4 lớp Content Scripts + Service Worker Proxy):** Toàn bộ Content Script trên tab web (`config` → `utils` → `services` → `views` → `controllers`) không bao giờ đọc được khóa API thô và không gọi trực tiếp tới localhost. `background.js` kiểm soát danh sách trắng `ALLOWED_API_PATHS` (7 tuyến POST) và kênh kết nối dài hạn `hoverai-rag-chat` (SSE), tự động đính kèm khóa BYOK từ `chrome.storage.local` trước khi gửi về `http://127.0.0.1:8000`.
-- **FastAPI Backend (4 tầng & 8 Gateways):** Tách biệt `routes/` (3 router HTTP mỏng), `models/` (6 module Pydantic v2), `services/` (7 gói nghiệp vụ), `prompts/` (4 module mẫu prompt) và `gateway/` (cô lập 100% SDK/tài nguyên ngoài qua 8 adapter: `chroma`, `embedder`, `gemini`, `page`, `reader`, `safebrowsing`, `transcript`, `video`).
+- **FastAPI Backend (4 tầng & 8 Gateways):** Tách biệt `routes/` (3 router HTTP mỏng), `models/` (6 module Pydantic v2), `services/` (7 gói nghiệp vụ), `prompts/` (4 module mẫu prompt) và `gateway/` (cô lập 100% SDK/tài nguyên ngoài qua 8 adapter: `chroma`, `embedder`, `llm`, `page`, `reader`, `safebrowsing`, `transcript`, `video`).
 
 ### Mô hình nhúng & Kho vector cục bộ
 
@@ -158,11 +158,11 @@ Toàn bộ `11` endpoints HTTP và SSE tại `http://127.0.0.1:8000`:
 Chạy toàn bộ bộ kiểm thử tự động 7 Suites (`52` Test Cases) và 10 Benchmarks hiệu năng trên mô hình CPU thật:
 
 ```powershell
-.\backend\venv\Scripts\python.exe run_test_and_benchmark.py
+.\backend\venv\Scripts\python.exe benchmarks/run_test_and_benchmark.py
 ```
 
 Kết quả được ghi vào:
-- [TEST_AND_BENCHMARK.md](TEST_AND_BENCHMARK.md)
+- [benchmarks/TEST_AND_BENCHMARK.md](benchmarks/TEST_AND_BENCHMARK.md)
 
 Chạy bộ thực nghiệm đánh giá (`E1–E4` offline, thêm `--llm` để chạy `E5–E6` với Gemini API):
 
@@ -175,7 +175,7 @@ Kết quả thống kê được ghi vào:
 
 ## 📊 Kết quả hiện tại
 
-- **Kiểm toán & Kiểm thử hệ thống (`run_test_and_benchmark.py`):** `52/52 PASS (0 FAIL)` (`19` quy tắc kiến trúc, `76/76` biến `.env.example` đồng bộ với `config.py`, `0` vi phạm).
+- **Kiểm toán & Kiểm thử hệ thống (`benchmarks/run_test_and_benchmark.py`):** `52/52 PASS (0 FAIL)` (kiểm tra kiến trúc & phân tầng, `76/76` biến `.env.example` đồng bộ với `config.py`, `0` vi phạm).
 - **Chống giả mạo tên miền (in-scope `n = 83`):** `F1 = 0.81`, `FPR = 0.24` (giảm `57.9%` báo động giả so với exact-host, McNemar `p = 0.0192`).
 - **Phát hiện giật tít & đánh tráo khái niệm (`n = 36`):** `F1 = 1.00`, `Recall = 1.00`, `FPR = 0.00` (`p < 0.0001`).
 - **Trích xuất bài báo (`72` trang HTML):** `Token-F1 = 0.967`, `Contamination = 0.000` (trung vị `17.72 ms/trang`).
@@ -191,8 +191,6 @@ HoverAI/
 |- LICENSE                          # Giấy phép MIT (Copyright © 2026 Hieu-Techie)
 |- README.md                        # Tài liệu tiếng Anh
 |- README.vi.md                     # Tài liệu tiếng Việt (tệp này)
-|- run_test_and_benchmark.py        # Bộ kiểm thử tự động (52 TCs) & benchmark hiệu năng
-|- TEST_AND_BENCHMARK.md            # Báo cáo kết quả kiểm thử & benchmark chi tiết
 |- backend/
 |  |- requirements.txt
 |  |- app/
@@ -213,10 +211,13 @@ HoverAI/
 |     |- services/                  # backend, page, shop, storage, rag services
 |     |- views/                     # popup_view, result_view
 |     |- controllers/               # analysis_controller, interaction_controller
-|- benchmarks/research/
-|  |- run_research_benchmark.py     # Bộ thực nghiệm đánh giá khoa học
-|  |- RESEARCH_REPORT.md            # Báo cáo thống kê (95% Bootstrap CI, McNemar)
-|  |- datasets/                     # Tập dữ liệu kiểm chuẩn có mã băm SHA-256
+|- benchmarks/
+|  |- run_test_and_benchmark.py     # Bộ kiểm thử tự động (52 TCs) & benchmark hiệu năng
+|  |- TEST_AND_BENCHMARK.md         # Báo cáo kết quả kiểm thử & benchmark chi tiết
+|  |- research/
+|     |- run_research_benchmark.py  # Bộ thực nghiệm đánh giá khoa học
+|     |- RESEARCH_REPORT.md         # Báo cáo thống kê (95% Bootstrap CI, McNemar)
+|     |- datasets/                  # Tập dữ liệu kiểm chuẩn có mã băm SHA-256
 |- test_pages/                      # 7 trang HTML kiểm thử cục bộ (/test-pages)
 |- docs/
    |- architecture.md               # Tài liệu kiến trúc hệ thống chi tiết
@@ -235,14 +236,14 @@ HoverAI/
 
 - [docs/architecture.md](docs/architecture.md) — Kiến trúc phân tầng chi tiết & sơ đồ hệ thống
 - [docs/flow_explanation.md](docs/flow_explanation.md) — Luồng thực thi đầu-cuối, timeout & mã lỗi
-- [TEST_AND_BENCHMARK.md](TEST_AND_BENCHMARK.md) — Báo cáo kiểm thử tự động & hiệu năng CPU
+- [benchmarks/TEST_AND_BENCHMARK.md](benchmarks/TEST_AND_BENCHMARK.md) — Báo cáo kiểm thử tự động & hiệu năng CPU
 - [benchmarks/research/RESEARCH_REPORT.md](benchmarks/research/RESEARCH_REPORT.md) — Đánh giá thực nghiệm định lượng
 
 ## 🤝 Đóng góp
 
 Đóng góp qua Pull Request và Issue luôn được hoan nghênh:
 - Đọc trước [docs/architecture.md](docs/architecture.md) và [docs/flow_explanation.md](docs/flow_explanation.md) để tuân thủ ranh giới kiến trúc 4 tầng và `gateway/`.
-- Chạy `.\backend\venv\Scripts\python.exe run_test_and_benchmark.py` và đảm bảo `52/52 PASS` với `0` vi phạm quy tắc.
+- Chạy `.\backend\venv\Scripts\python.exe benchmarks/run_test_and_benchmark.py` và đảm bảo `52/52 PASS` với `0` vi phạm quy tắc.
 - Không bao giờ đưa tệp `.env` hoặc khóa API thật vào commit.
 
 ## 📝 Giấy phép

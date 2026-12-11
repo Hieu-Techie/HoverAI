@@ -1,7 +1,5 @@
 from urllib.parse import urlparse
 
-# Module 2, FR2.2: chuẩn hóa hostname và phát hiện domain hiển thị giả mạo.
-# FR2.2: alias cho các dịch vụ có domain rút gọn hoặc domain di động.
 KNOWN_ALIASES = {
     "youtu.be": "youtube.com",
     "m.youtube.com": "youtube.com",
@@ -17,7 +15,6 @@ KNOWN_ALIASES = {
 MULTI_PART_SUFFIXES = {"co.uk", "com.au", "co.jp", "com.br", "co.in"}
 
 def get_base_domain(url_or_text: str) -> str:
-    """FR2.2: bóc tách hostname từ URL đích hoặc anchor text."""
     if not url_or_text:
         return ""
         
@@ -25,7 +22,6 @@ def get_base_domain(url_or_text: str) -> str:
     if not url_or_text:
         return ""
 
-    # Thêm scheme để urllib parse chính xác nếu text chỉ là dạng 'youtube.com'
     if "://" not in url_or_text:
         url_or_text = "http://" + url_or_text
         
@@ -40,7 +36,6 @@ def get_base_domain(url_or_text: str) -> str:
         return ""
 
 def normalize_domain(domain: str) -> str:
-    """FR2.2: chuẩn hóa alias và lấy registrable domain để so sánh."""
     if not domain:
         return ""
         
@@ -48,7 +43,6 @@ def normalize_domain(domain: str) -> str:
     if domain in KNOWN_ALIASES:
         return KNOWN_ALIASES[domain]
 
-    # Giữ lại registrable domain, kể cả các public suffix phổ biến như co.uk.
     parts = domain.split(".")
     if len(parts) <= 2:
         return domain
@@ -58,9 +52,6 @@ def normalize_domain(domain: str) -> str:
     return KNOWN_ALIASES.get(base_domain, base_domain)
 
 def check_phishing(href_url: str, anchor_text: str) -> dict:
-    """FR2.2: cảnh báo khi anchor domain không trùng domain đích hợp lệ."""
-    # Nếu text hiển thị không mang dáng dấp của một URL (không có dấu chấm hoặc chứa dấu cách)
-    # thì không cần kiểm tra phishing ngụy trang tên miền.
     if not anchor_text or "." not in anchor_text or any(char.isspace() for char in anchor_text):
         return {"is_phishing": False, "mismatch_warning": "NONE"}
 
@@ -73,8 +64,6 @@ def check_phishing(href_url: str, anchor_text: str) -> dict:
     norm_href = normalize_domain(href_domain)
     norm_text = normalize_domain(text_domain)
 
-    # Chỉ chấp nhận cùng domain hoặc subdomain thật sự, không chấp nhận
-    # các chuỗi giả mạo như evil-youtube.com.
     same_domain = (
         norm_href == norm_text
         or href_domain == norm_text

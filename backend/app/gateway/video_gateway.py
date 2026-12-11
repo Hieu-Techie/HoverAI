@@ -1,5 +1,3 @@
-"""Gateway for video platform metadata HTTP requests."""
-
 from typing import Dict, Optional
 from urllib.parse import urlparse
 
@@ -27,7 +25,6 @@ def _provider_endpoint(hostname: str) -> Optional[str]:
 
 
 async def fetch_oembed(url: str, hostname: str) -> Optional[Dict[str, str]]:
-    """Fetch normalized metadata from a platform oEmbed endpoint."""
     endpoint = _provider_endpoint(hostname)
     if not endpoint:
         return None
@@ -50,7 +47,6 @@ async def fetch_oembed(url: str, hostname: str) -> Optional[Dict[str, str]]:
 
 
 async def fetch_og_metadata(url: str) -> Dict[str, str]:
-    """Fetch and parse OpenGraph metadata from a video page."""
     timeout = aiohttp.ClientTimeout(total=settings.extraction.page_fetch_timeout_seconds)
     headers = {
         "User-Agent": settings.extraction.page_user_agent,

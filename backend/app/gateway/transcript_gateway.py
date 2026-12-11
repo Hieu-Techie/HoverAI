@@ -1,5 +1,3 @@
-"""Gateway for YouTube transcript SDK access and normalization."""
-
 from typing import Any, Dict, Sequence
 
 from youtube_transcript_api import (  # type: ignore[import]
@@ -12,7 +10,6 @@ from app.config import settings
 
 
 def fetch_transcript(video_id: str, preferred_languages: Sequence[str]) -> Dict[str, Any]:
-    """Fetch and normalize a YouTube transcript using the v1.x SDK."""
     api = YouTubeTranscriptApi()
     result = None
     language = None

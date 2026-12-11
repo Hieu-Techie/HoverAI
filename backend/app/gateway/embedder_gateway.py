@@ -1,5 +1,3 @@
-"""Gateway for local sentence-transformers embeddings."""
-
 from threading import Lock
 from typing import Any, List, Optional
 
@@ -10,7 +8,6 @@ _model_lock = Lock()
 
 
 def _get_model() -> Any:
-    """Load the embedding model once, only when FR4.1 is first used."""
     global _model
     if _model is None:
         with _model_lock:
@@ -22,7 +19,6 @@ def _get_model() -> Any:
 
 
 def embed_documents(documents: List[str]) -> List[List[float]]:
-    """Create normalized embeddings for document chunks."""
     if not documents:
         return []
     embeddings = _get_model().encode(
@@ -34,6 +30,5 @@ def embed_documents(documents: List[str]) -> List[List[float]]:
 
 
 def embed_query(question: str) -> List[float]:
-    """Create one normalized embedding for a semantic search question."""
     embeddings = embed_documents([question])
     return embeddings[0]

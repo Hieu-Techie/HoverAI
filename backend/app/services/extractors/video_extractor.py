@@ -1,14 +1,3 @@
-"""FR3.3: trích xuất transcript/metadata video từ mọi nền tảng phổ biến.
-
-Pipeline:
-- YouTube            → transcript qua youtube-transcript-api + oEmbed metadata
-- Vimeo/Dailymotion/
-  TikTok/Twitch      → metadata qua oEmbed API (không cần API key)
-- Facebook/Instagram/
-  Tất cả còn lại     → fetch HTML, parse OG tags + meta description
-- File .mp4 v.v.     → lấy tên file từ URL
-"""
-
 import asyncio
 import re
 from typing import Any, Dict, Optional
@@ -18,14 +7,8 @@ from app.config import settings
 from app.gateway.transcript_gateway import fetch_transcript
 from app.gateway.video_gateway import fetch_og_metadata, fetch_oembed
 
-# ---------------------------------------------------------------------------
-# Hằng số (không thay đổi theo config)
-# ---------------------------------------------------------------------------
-
-# Ngôn ngữ ưu tiên khi lấy transcript YouTube (đọc từ settings)
 PREFERRED_LANGS = settings.extraction.preferred_transcript_langs
 
-# Tên hiển thị thân thiện cho từng nền tảng
 _PLATFORM_NAMES: Dict[str, str] = {
     "youtube.com":    "YouTube",
     "youtu.be":       "YouTube",
@@ -42,10 +25,6 @@ _PLATFORM_NAMES: Dict[str, str] = {
     "bilibili.com":   "Bilibili",
 }
 
-# ---------------------------------------------------------------------------
-# Helpers: YouTube video ID
-# ---------------------------------------------------------------------------
-
 _VIDEO_ID_PATTERNS = [
     r"youtube\.com/watch\?.*?v=([a-zA-Z0-9_-]{11})",
     r"youtu\.be/([a-zA-Z0-9_-]{11})",
@@ -56,7 +35,6 @@ _VIDEO_ID_PATTERNS = [
 
 
 def extract_video_id(url: str) -> Optional[str]:
-    """Bóc tách video ID từ YouTube URL. Trả về None nếu không phải YouTube."""
     for pattern in _VIDEO_ID_PATTERNS:
         match = re.search(pattern, url)
         if match:
@@ -64,12 +42,7 @@ def extract_video_id(url: str) -> Optional[str]:
     return None
 
 
-# ---------------------------------------------------------------------------
-# Helpers: phát hiện nền tảng
-# ---------------------------------------------------------------------------
-
 def _detect_platform(hostname: str) -> str:
-    """Tên nền tảng thân thiện từ hostname (ví dụ: 'www.youtube.com' → 'YouTube')."""
     host = hostname.lower().removeprefix("www.")
     for domain, name in _PLATFORM_NAMES.items():
         if host == domain or host.endswith(f".{domain}"):
@@ -82,19 +55,7 @@ def _is_youtube(hostname: str) -> bool:
     return h in ("youtube.com", "youtu.be") or h.endswith(".youtube.com")
 
 
-# ---------------------------------------------------------------------------
-# Lấy transcript (sync, chạy trong executor) — youtube-transcript-api v1.x
-# ---------------------------------------------------------------------------
-
-# ---------------------------------------------------------------------------
-# Entry points
-# ---------------------------------------------------------------------------
-
 async def extract_youtube_video(url: str) -> Dict[str, Any]:
-    """FR3.3: YouTube — transcript + oEmbed metadata, chạy song song.
-
-    Raises RuntimeError("INVALID_YOUTUBE_URL") nếu không bóc được video ID.
-    """
     video_id = extract_video_id(url)
     if not video_id:
         raise RuntimeError("INVALID_YOUTUBE_URL")
@@ -123,23 +84,14 @@ async def extract_youtube_video(url: str) -> Dict[str, Any]:
 
 
 async def extract_generic_video(url: str) -> Dict[str, Any]:
-    """FR3.3: mọi nền tảng video KHÔNG phải YouTube.
-
-    Thứ tự: oEmbed → OG HTML fallback.
-    Không có transcript — trả note=TRANSCRIPT_NOT_AVAILABLE.
-    """
     parsed = urlparse(url)
     hostname = (parsed.hostname or "").lower()
     platform = _detect_platform(hostname)
-
-    # Thử oEmbed trước (nhanh, không cần parse HTML)
     metadata = await fetch_oembed(url, hostname)
 
-    # Fallback: fetch HTML + OG tags
     if not metadata or not metadata.get("title"):
         metadata = await fetch_og_metadata(url)
 
-    # Nếu vẫn không có title (file .mp4, link hỏng...) → lấy từ tên file
     title = metadata.get("title", "")
     if not title:
         path_parts = [p for p in parsed.path.split("/") if p]
@@ -163,10 +115,6 @@ async def extract_generic_video(url: str) -> Dict[str, Any]:
 
 
 async def extract_video_info(url: str) -> Dict[str, Any]:
-    """FR3.3: smart router — YouTube → transcript, còn lại → metadata.
-
-    Entry point duy nhất mà dispatcher gọi.
-    """
     parsed = urlparse(url)
     hostname = (parsed.hostname or "").lower()
 

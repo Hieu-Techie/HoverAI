@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """HoverAI — Bộ Kiểm thử Tự động (Test Suite) & Đo kiểm Hiệu năng (Benchmark Runner).
 
-Chạy trực tiếp trên CMD / PowerShell để xem kết quả thực tế:
-    .\\venv\\Scripts\\python.exe run_test_and_benchmark.py
+Chạy trực tiếp trên CMD / PowerShell từ thư mục gốc của dự án để xem kết quả thực tế:
+    .\\backend\\venv\\Scripts\\python.exe benchmarks\\run_test_and_benchmark.py
 
 Tùy chọn:
-    .\\venv\\Scripts\\python.exe run_test_and_benchmark.py --live
+    .\\backend\\venv\\Scripts\\python.exe benchmarks\\run_test_and_benchmark.py --live
         Chạy thêm bài kiểm thử & đo độ trễ gọi trực tiếp Google Safe Browsing,
         Gemini API và YouTube Transcript thật (đọc key từ file .env).
 """
@@ -30,20 +30,19 @@ from typing import Any, Callable, Coroutine, Dict, List, Optional, Tuple
 from unittest.mock import AsyncMock, patch
 from urllib.parse import urlparse
 
-# Đảm bảo console Windows hiển thị đúng tiếng Việt UTF-8 và in tức thì (unbuffered)
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
 if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8", line_buffering=True)
 
-ROOT_DIR = Path(__file__).resolve().parent
+BENCHMARKS_DIR = Path(__file__).resolve().parent
+ROOT_DIR = BENCHMARKS_DIR.parent
 BACKEND_DIR = ROOT_DIR / "backend"
 EXTENSION_DIR = ROOT_DIR / "extension"
-REPORT_MD_PATH = ROOT_DIR / "TEST_AND_BENCHMARK.md"
+REPORT_MD_PATH = BENCHMARKS_DIR / "TEST_AND_BENCHMARK.md"
 
 sys.path.insert(0, str(BACKEND_DIR))
 
-# Sử dụng thư mục ChromaDB tạm biệt lập để không làm bẩn dữ liệu thật của người dùng
 TEMP_CHROMA_DIR = tempfile.mkdtemp(prefix="hoverai_benchmark_chroma_")
 os.environ["RAG_PERSIST_DIR"] = TEMP_CHROMA_DIR
 os.environ["ANONYMIZED_TELEMETRY"] = "False"
@@ -54,7 +53,7 @@ load_dotenv(ROOT_DIR / ".env")
 
 from app.config import (  # noqa: E402
     ExtractionConfig,
-    GeminiConfig,
+    LlmConfig,
     RagConfig,
     SafetyConfig,
     settings,
@@ -82,7 +81,7 @@ from app.services.extractors.video_extractor import (  # noqa: E402
     extract_video_id,
     extract_youtube_video,
 )
-from app.services.parsers.gemini_parser import (  # noqa: E402
+from app.services.parsers.llm_parser import (  # noqa: E402
     parse_title_and_bullets,
 )
 from app.services.rag.rag_service import (  # noqa: E402
@@ -109,12 +108,9 @@ from app.services.summarizers.video_summarizer import (  # noqa: E402
 settings.rag.persist_dir = TEMP_CHROMA_DIR
 
 
-# ============================================================================
 # HỖ TRỢ CHẠY ASYNC & KIỂM TRA MÔI TRƯỜNG
-# ============================================================================
 
 def _check_loopback_socket() -> bool:
-    """Kiểm tra xem OS có cho phép tạo loopback socketpair (cần cho asyncio.ProactorEventLoop) không."""
     s1 = None
     s2 = None
     srv = None
@@ -143,8 +139,6 @@ HAS_LOOPBACK_SOCKET = _check_loopback_socket()
 
 
 class _ImmediateFuture:
-    """Future đồng bộ dùng khi chạy trong môi trường bị chặn loopback socket."""
-
     def __init__(self, value: Any = None, exc: Optional[BaseException] = None):
         self._value = value
         self._exc = exc
@@ -168,8 +162,6 @@ class _ImmediateFuture:
 
 
 class _SyncLoopStub:
-    """Event loop đồng bộ dự phòng cho môi trường sandbox không có loopback TCP."""
-
     def time(self) -> float:
         return time.perf_counter()
 
@@ -187,7 +179,6 @@ class _SyncLoopStub:
 
 
 def _step_coroutine_sync(coro: Coroutine) -> Any:
-    """Chạy coroutine không cần socketpair khi ở trong sandbox hạn chế."""
     stub_loop = _SyncLoopStub()
 
     async def _sync_wait_for(fut: Any, timeout: Any = None) -> Any:
@@ -203,15 +194,12 @@ def _step_coroutine_sync(coro: Coroutine) -> Any:
 
 
 def run_async(coro: Coroutine) -> Any:
-    """Chạy coroutine bằng asyncio.run chuẩn trên CMD của user, hoặc fallback đồng bộ."""
     if HAS_LOOPBACK_SOCKET:
         return asyncio.run(coro)
     return _step_coroutine_sync(coro)
 
 
 class DeterministicMiniLMEmbedder:
-    """Embedder dự phòng 384 chiều chuẩn hóa L2 (dùng khi chưa tải model offline)."""
-
     def encode(self, documents: List[str], normalize_embeddings: bool = True, convert_to_numpy: bool = True):
         import numpy as np
 
@@ -234,13 +222,11 @@ class DeterministicMiniLMEmbedder:
         return vecs
 
 
-# ============================================================================
 # ĐỊNH DẠNG IN BẢNG & GHI NHẬN KẾT QUẢ
-# ============================================================================
 
 test_results: List[Dict[str, Any]] = []
 benchmark_results: Dict[str, Any] = {}
-embedding_mode_label: str = "all-MiniLM-L6-v2 (Real Local Model)"
+embedding_mode_label: str = "all-MiniLM-L6-v2"
 cold_start_embedding_ms: float = 0.0
 
 
@@ -293,11 +279,10 @@ def record_test(
 
 
 def init_embedding_model() -> None:
-    """Khởi tạo model sentence-transformers all-MiniLM-L6-v2 và đo thời gian Cold Start."""
     global embedding_mode_label, cold_start_embedding_ms
     if not HAS_LOOPBACK_SOCKET:
         embedder_gateway._model = DeterministicMiniLMEmbedder()
-        embedding_mode_label = "all-MiniLM-L6-v2 (384-dim Sandbox Fallback)"
+        embedding_mode_label = "all-MiniLM-L6-v2 (384-dim mock)"
         cold_start_embedding_ms = 0.5
         return
 
@@ -306,21 +291,19 @@ def init_embedding_model() -> None:
     try:
         embedder_gateway.embed_query("Khởi động mô hình HoverAI")
         cold_start_embedding_ms = round((time.perf_counter_ns() - t0) / 1e6, 2)
-        embedding_mode_label = "sentence-transformers/all-MiniLM-L6-v2 (Real Local Model)"
-        print(f"    -> Đã nạp thành công trong {cold_start_embedding_ms:.2f} ms (Cold Start)!")
+        embedding_mode_label = "sentence-transformers/all-MiniLM-L6-v2"
+        print(f"    -> Đã nạp xong trong {cold_start_embedding_ms:.2f} ms (cold start)")
     except Exception as exc:
         embedder_gateway._model = DeterministicMiniLMEmbedder()
         cold_start_embedding_ms = round((time.perf_counter_ns() - t0) / 1e6, 2)
-        embedding_mode_label = f"Deterministic 384-dim Fallback ({type(exc).__name__})"
+        embedding_mode_label = f"384-dim mock ({type(exc).__name__})"
         print(f"    -> Dùng bộ nhúng 384 chiều dự phòng ({exc})")
 
 
-# ============================================================================
-# SUITE 1: KIỂM TOÁN KIẾN TRÚC & QUY TẮC CODE (GEMINI.md)
-# ============================================================================
+# SUITE 1: KIỂM TRA KIẾN TRÚC & CẤU HÌNH HỆ THỐNG
 
 def run_suite_1_rules() -> None:
-    print_banner("SUITE 1: KIỂM TOÁN TUÂN THỦ KIẾN TRÚC & QUY TẮC CODE (GEMINI.md)")
+    print_banner("SUITE 1: KIỂM TRA KIẾN TRÚC & CẤU HÌNH HỆ THỐNG")
 
     def tc_rule_01() -> str:
         py_files = list((BACKEND_DIR / "app").rglob("*.py"))
@@ -338,7 +321,7 @@ def run_suite_1_rules() -> None:
         assert config_usages >= 30, f"Kỳ vọng >=30 tham chiếu settings.*, thực tế: {config_usages}"
         return f"Đã quét {len(py_files)} file Python; {config_usages} tham chiếu settings.*; 0 vi phạm hardcode"
 
-    record_test("TC-RULE-01", "Suite 1: Coding Rules", "R-BE-01", "Không hardcode cấu hình ngoài app/config.py", tc_rule_01)
+    record_test("TC-RULE-01", "Suite 1: Architecture", "Config", "Không hardcode cấu hình ngoài app/config.py", tc_rule_01)
 
     def tc_rule_02() -> str:
         forbidden_patterns = [
@@ -355,7 +338,7 @@ def run_suite_1_rules() -> None:
         violations = []
         for folder in ("services", "routes", "models", "prompts"):
             for f in (BACKEND_DIR / "app" / folder).rglob("*.py"):
-                if f.name in ("gemini_client.py", "jina_reader.py"):
+                if f.name in ("llm_client.py", "jina_reader.py"):
                     continue
                 checked += 1
                 src = f.read_text(encoding="utf-8")
@@ -367,7 +350,7 @@ def run_suite_1_rules() -> None:
         assert len(gateway_files) == 8, f"Kỳ vọng 8 gateway files, thực tế: {gateway_files}"
         return f"Đã kiểm tra {checked} file ngoài gateway (0 gọi trực tiếp SDK ngoài); đủ 8 module trong app/gateway/"
 
-    record_test("TC-RULE-02", "Suite 1: Coding Rules", "R-BE-02", "Cô lập 100% lời gọi ngoại vi trong app/gateway/", tc_rule_02)
+    record_test("TC-RULE-02", "Suite 1: Architecture", "Gateway", "Cô lập 100% lời gọi ngoại vi trong app/gateway/", tc_rule_02)
 
     def tc_rule_03() -> str:
         prompt_files = sorted(p.name for p in (BACKEND_DIR / "app" / "prompts").glob("*_prompts.py"))
@@ -380,17 +363,17 @@ def run_suite_1_rules() -> None:
             assert "from app.prompts." in src, f"{sum_file.name} không import từ app.prompts"
         return f"Đủ 4 module prompt ({', '.join(prompt_files)}) được import chuẩn vào các summarizers & RAG"
 
-    record_test("TC-RULE-03", "Suite 1: Coding Rules", "R-BE-03", "Prompt templates tách biệt trong app/prompts/", tc_rule_03)
+    record_test("TC-RULE-03", "Suite 1: Architecture", "Prompts", "Prompt templates tách biệt trong app/prompts/", tc_rule_03)
 
     def tc_rule_04() -> str:
         summarizers = ["article_summarizer.py", "product_summarizer.py", "video_summarizer.py"]
         for s in summarizers:
             src = (BACKEND_DIR / "app" / "services" / "summarizers" / s).read_text(encoding="utf-8")
-            assert "from app.services.parsers.gemini_parser import" in src
+            assert "from app.services.parsers.llm_parser import" in src
             assert ".splitlines()" not in src
-        return f"Cả 3 summarizer ({', '.join(summarizers)}) đều gọi gemini_parser.py, 0 lặp lại splitlines()"
+        return f"Cả 3 summarizer ({', '.join(summarizers)}) đều gọi llm_parser.py, 0 lặp lại splitlines()"
 
-    record_test("TC-RULE-04", "Suite 1: Coding Rules", "R-BE-04", "Tập trung hóa parse Gemini tại gemini_parser.py", tc_rule_04)
+    record_test("TC-RULE-04", "Suite 1: Architecture", "Parser", "Tập trung hóa parse Gemini tại llm_parser.py", tc_rule_04)
 
     def tc_rule_05() -> str:
         route_files = ["security.py", "content.py", "rag.py"]
@@ -401,11 +384,11 @@ def run_suite_1_rules() -> None:
                 assert bad not in src, f"Route {rf} chứa {bad}"
         return f"Cả 3 file route ({', '.join(route_files)}) chỉ chứa HTTP adapter & error mapping"
 
-    record_test("TC-RULE-05", "Suite 1: Coding Rules", "R-BE-05", "Routes mỏng, không chứa business logic trực tiếp", tc_rule_05)
+    record_test("TC-RULE-05", "Suite 1: Architecture", "Routes", "Routes mỏng, không chứa business logic trực tiếp", tc_rule_05)
 
     def tc_rule_06() -> str:
         async def _check_byok():
-            with patch.object(settings.gemini, "api_key", ""), patch.object(settings.gemini, "provider", "gemini"):
+            with patch.object(settings.llm, "api_key", ""), patch.object(settings.llm, "provider", "gemini"):
                 r1 = await summarize_article("Tiêu đề", "Nội dung bài viết dài hợp lệ", api_key=None)
                 r2 = await summarize_product({"name": "iPhone", "description": "Điện thoại"}, api_key=None)
                 r3 = await summarize_video("Video Title", transcript="Nội dung phụ đề", api_key=None)
@@ -414,7 +397,7 @@ def run_suite_1_rules() -> None:
         run_async(_check_byok())
         return "summarize_article, summarize_product, summarize_video trả về None an toàn khi api_key=None"
 
-    record_test("TC-RULE-06", "Suite 1: Coding Rules", "R-BE-06", "BYOK pattern an toàn ở tầng service khi thiếu API key", tc_rule_06)
+    record_test("TC-RULE-06", "Suite 1: Architecture", "BYOK", "BYOK pattern an toàn ở tầng service khi thiếu API key", tc_rule_06)
 
     def tc_rule_07_08() -> str:
         env_example = (ROOT_DIR / ".env.example").read_text(encoding="utf-8")
@@ -427,7 +410,7 @@ def run_suite_1_rules() -> None:
             env_keys[k.strip()] = v.strip()
 
         config_groups = [
-            ("GEMINI_", GeminiConfig),
+            ("GEMINI_", LlmConfig),
             ("EXTRACTION_", ExtractionConfig),
             ("SAFETY_", SafetyConfig),
             ("RAG_", RagConfig),
@@ -446,12 +429,12 @@ def run_suite_1_rules() -> None:
         assert isinstance(parsed_list, list) and len(parsed_list) >= 1
         return f"100% ({total_fields}/{total_fields}) biến cấu hình khớp prefix với .env.example; GEMINI_FALLBACK_MODELS đúng chuẩn JSON {parsed_list}"
 
-    record_test("TC-RULE-07", "Suite 1: Coding Rules", "R-BE-07 & R-BE-08", "Đồng bộ 100% biến config.py với .env.example & JSON List[str]", tc_rule_07_08)
+    record_test("TC-RULE-07", "Suite 1: Architecture", "Env Sync", "Đồng bộ 100% biến config.py với .env.example & JSON List[str]", tc_rule_07_08)
 
     def tc_rule_09() -> str:
         violations = []
         for f in (BACKEND_DIR / "app").rglob("*.py"):
-            if f.name in ("gemini_client.py", "jina_reader.py"):
+            if f.name in ("llm_client.py", "jina_reader.py"):
                 continue
             src = f.read_text(encoding="utf-8")
             for line in src.splitlines():
@@ -459,17 +442,17 @@ def run_suite_1_rules() -> None:
                 if stripped.startswith(("#", '"', "'")):
                     continue
                 if (
-                    "from app.services.core.gemini_client" in stripped
-                    or "import gemini_client" in stripped
+                    "from app.services.core.llm_client" in stripped
+                    or "import llm_client" in stripped
                     or "from app.services.extractors.jina_reader" in stripped
                     or "import jina_reader" in stripped
                 ):
                     violations.append(str(f.relative_to(BACKEND_DIR)))
                     break
         assert not violations, f"Vi phạm import facade: {violations}"
-        return "0 module import từ compatibility facades (gemini_client.py / jina_reader.py)"
+        return "0 module import từ module tương thích cũ (llm_client.py / jina_reader.py)"
 
-    record_test("TC-RULE-09", "Suite 1: Coding Rules", "R-BE-09", "Không import từ compatibility facades trong code mới", tc_rule_09)
+    record_test("TC-RULE-09", "Suite 1: Architecture", "Imports", "Không import từ module tương thích cũ trong code mới", tc_rule_09)
 
     def tc_rule_10() -> str:
         manifest = json.loads((EXTENSION_DIR / "manifest.json").read_text(encoding="utf-8"))
@@ -502,7 +485,7 @@ def run_suite_1_rules() -> None:
 
         return "Thứ tự 11 file trong manifest.json đúng chuẩn; BACKEND_API_BASE chỉ ở dòng 1 background.js; 0 thao tác DOM trong services/*"
 
-    record_test("TC-RULE-10", "Suite 1: Coding Rules", "R-FE-01..05", "Kiến trúc Frontend 3 lớp, cô lập URL backend & thứ tự load manifest.json", tc_rule_10)
+    record_test("TC-RULE-10", "Suite 1: Architecture", "Extension", "Kiến trúc Frontend 3 lớp, cô lập URL backend & thứ tự load manifest.json", tc_rule_10)
 
     def tc_rule_11() -> str:
         gitignore = (ROOT_DIR / ".gitignore").read_text(encoding="utf-8")
@@ -512,12 +495,10 @@ def run_suite_1_rules() -> None:
         assert "your_gemini_api_key_here" in env_ex and "your_safe_browsing_api_key_here" in env_ex
         return ".env đã có trong .gitignore; .env.example dùng placeholder an toàn; đầy đủ mô tả đơn vị"
 
-    record_test("TC-RULE-11", "Suite 1: Coding Rules", "R-GEN-01..05", "Bảo mật .gitignore, placeholder keys & chuẩn mã lỗi SNAKE_CASE_CAPS", tc_rule_11)
+    record_test("TC-RULE-11", "Suite 1: Architecture", "Security", "Bảo mật .gitignore, placeholder keys & chuẩn mã lỗi SNAKE_CASE_CAPS", tc_rule_11)
 
 
-# ============================================================================
 # SUITE 2: MODULE 1 — UI, URL EXTRACTION & SMART POSITIONING (FR1.1-FR1.3)
-# ============================================================================
 
 POPUP_WIDTH = 480
 POPUP_HEIGHT = 400
@@ -638,9 +619,7 @@ def run_suite_2_module1() -> None:
     record_test("TC-M1-08", "Suite 2: Module 1 (UI)", "FR1.3", "Ánh xạ tên hiển thị trang web (getSiteName)", tc_m1_08)
 
 
-# ============================================================================
 # SUITE 3: MODULE 2 — AN NINH MẠNG: SAFE BROWSING & ANTI-PHISHING (FR2.1-FR2.2)
-# ============================================================================
 
 def run_suite_3_module2() -> None:
     print_banner("SUITE 3: MODULE 2 — AN NINH MẠNG: SAFE BROWSING & ANTI-PHISHING (FR2.1–FR2.2)")
@@ -761,12 +740,10 @@ def run_suite_3_module2() -> None:
     record_test("TC-M2-08", "Suite 3: Module 2 (Security)", "FR2.2", "Phát hiện 100% link giả mạo tên miền (Typosquatting / Prefix / Subdomain Attack)", tc_m2_08)
 
 
-# ============================================================================
-# SUITE 4: MODULE 3 — TRÍCH XUẤT, TÓM TẮT & DEEP SCAN (FR3.1-FR3.5)
-# ============================================================================
+# SUITE 4: MODULE 3 — TRÍCH XUẤT, TÓM TẮT (FR3.1-FR3.4)
 
 def run_suite_4_module3() -> None:
-    print_banner("SUITE 4: MODULE 3 — PHÂN LOẠI, TRÍCH XUẤT, TÓM TẮT & DEEP SCAN (FR3.1–FR3.5)")
+    print_banner("SUITE 4: MODULE 3 — PHÂN LOẠI, TRÍCH XUẤT, TÓM TẮT NỘI DUNG (FR3.1–FR3.4)")
 
     def tc_m3_01() -> str:
         video_urls = [
@@ -957,7 +934,7 @@ def run_suite_4_module3() -> None:
 
     def tc_m3_08() -> str:
         async def _run():
-            with patch("app.services.summarizers.video_summarizer.call_gemini_async", new=AsyncMock(return_value="TÊN VIDEO: Khám phá AI\n- Ý chính 1\n- Ý chính 2\n- Ý chính 3")):
+            with patch("app.services.summarizers.video_summarizer.call_llm_async", new=AsyncMock(return_value="TÊN VIDEO: Khám phá AI\n- Ý chính 1\n- Ý chính 2\n- Ý chính 3")):
                 res_desc = await summarize_video_metadata(
                     title="AI 2026",
                     description="Video này trình bày chi tiết về kiến trúc RAG cục bộ và bảo mật trình duyệt.",
@@ -1001,7 +978,7 @@ def run_suite_4_module3() -> None:
         assert parsed_cb["bullets"].count("- ") == 3
         return "Bóc tách chính xác TIÊU ĐỀ, 3 gạch đầu dòng và trường CẢNH BÁO (tự động lọc bỏ CẢNH BÁO: KHÔNG)"
 
-    record_test("TC-M3-09", "Suite 4: Module 3 (Content)", "R-BE-04 / Parser", "Parser tập trung gemini_parser.py xử lý TIÊU ĐỀ, bullets & nhãn CẢNH BÁO giật tít", tc_m3_09)
+    record_test("TC-M3-09", "Suite 4: Module 3 (Content)", "Parser", "Parser tập trung llm_parser.py xử lý TIÊU ĐỀ, bullets & nhãn CẢNH BÁO giật tít", tc_m3_09)
 
     def tc_m3_10() -> str:
         # 1. Đánh tráo khái niệm / cắt họ tên riêng
@@ -1047,9 +1024,7 @@ def run_suite_4_module3() -> None:
     record_test("TC-M3-10", "Suite 4: Module 3 (Content)", "FR3.1 / Clickbait", "Nhận diện Giật tít, Đánh tráo khái niệm, Tin đồn thất thiệt & Bộ trang test cục bộ", tc_m3_10)
 
 
-# ============================================================================
 # SUITE 5: MODULE 4 — HỎI ĐÁP NGỮ CẢNH VỚI RAG PIPELINE (FR4.1-FR4.3)
-# ============================================================================
 
 def run_suite_5_module4() -> None:
     print_banner("SUITE 5: MODULE 4 — HỎI ĐÁP NGỮ CẢNH VỚI RAG PIPELINE (FR4.1–FR4.3)")
@@ -1074,7 +1049,7 @@ def run_suite_5_module4() -> None:
         doc_text = (
             "HoverAI là trợ lý duyệt web thông minh hoạt động hoàn toàn cục bộ trên máy người dùng theo mô hình BYOK. "
             "Hệ thống sử dụng mô hình all-MiniLM-L6-v2 để tạo vector embedding 384 chiều và lưu trữ trong ChromaDB. "
-            "Tính năng Deep Scan cho phép tải âm thanh bằng yt-dlp và phân tích mốc thời gian qua Gemini Files API."
+            "Hệ thống lưu trữ vector cục bộ trên ChromaDB và truy xuất theo từng URL."
         )
         res = run_async(
             add_document(
@@ -1123,7 +1098,7 @@ def run_suite_5_module4() -> None:
         if HAS_LOOPBACK_SOCKET:
             async def _run():
                 fake_chunks = ["HoverAI dùng **all-MiniLM-L6-v2** ", "và cơ sở dữ liệu *ChromaDB* cục bộ."]
-                with patch("app.services.rag.rag_service.stream_gemini_sync", return_value=iter(fake_chunks)):
+                with patch("app.services.rag.rag_service.stream_llm_sync", return_value=iter(fake_chunks)):
                     tokens = []
                     async for tok in stream_answer(
                         question="HoverAI dùng mô hình gì?",
@@ -1149,9 +1124,7 @@ def run_suite_5_module4() -> None:
     record_test("TC-M4-04", "Suite 5: Module 4 (RAG)", "FR4.3", "Streaming câu trả lời RAG bất đồng bộ, lọc dấu * & kiểm soát max_output_chars", tc_m4_04)
 
 
-# ============================================================================
 # SUITE 6: MODULE 5 — QUẢN LÝ TRI THỨC & LƯU TRỮ CỤC BỘ (FR5.1-FR5.2)
-# ============================================================================
 
 def run_suite_6_module5() -> None:
     print_banner("SUITE 6: MODULE 5 — QUẢN LÝ TRI THỨC & LƯU TRỮ CỤC BỘ (FR5.1–FR5.2)")
@@ -1179,7 +1152,7 @@ def run_suite_6_module5() -> None:
 
         assert len(sessions) == 100
         assert sessions[0]["updated_at"] > sessions[-1]["updated_at"]
-        return "Xác nhận hàng đợi ghi tuần tự (khai báo tại config.js theo R-FE-04), tự động xóa trường legacy, upsert chống trùng URL và cắt đúng 100 phiên mới nhất"
+        return "Xác nhận hàng đợi ghi tuần tự (khai báo tại config.js), tự động xóa trường legacy, upsert chống trùng URL và cắt đúng 100 phiên mới nhất"
 
     record_test("TC-M5-01", "Suite 6: Module 5 (Knowledge)", "FR5.1", "Lưu trữ phiên làm việc cục bộ, Upsert theo URL & cắt Quota 100 phiên", tc_m5_01)
 
@@ -1214,9 +1187,7 @@ def run_suite_6_module5() -> None:
     record_test("TC-M5-02", "Suite 6: Module 5 (Knowledge)", "FR5.2", "Giao diện Dashboard Options Page: Tìm kiếm, Bộ lọc, Thống kê, Export JSON & Multi-Provider LLM", tc_m5_02)
 
 
-# ============================================================================
 # SUITE 7: END-TO-END HTTP ROUTES, VALIDATION & CORS (11 ENDPOINTS)
-# ============================================================================
 
 def run_suite_7_e2e_routes() -> None:
     print_banner("SUITE 7: KIỂM THỬ END-TO-END 11 HTTP ENDPOINTS, MULTI-MODEL & CORS")
@@ -1290,7 +1261,7 @@ def run_suite_7_e2e_routes() -> None:
         sample_html = "<html><head><title>Bài báo khoa học</title></head><body><article><p>" + ("Nội dung khoa học công nghệ mới nhất năm 2026. " * 12) + "</p></article></body></html>"
         with patch("app.services.extractors.content_extractor._fetch_html", new=AsyncMock(return_value=sample_html)), \
              patch("app.services.extractors.content_extractor.fetch_jina_markdown", new=AsyncMock(return_value=None)), \
-             patch("app.services.summarizers.article_summarizer.call_gemini_async", new=AsyncMock(return_value="TIÊU ĐỀ: Bài báo khoa học 2026\n- Ý chính 1\n- Ý chính 2\n- Ý chính 3")):
+             patch("app.services.summarizers.article_summarizer.call_llm_async", new=AsyncMock(return_value="TIÊU ĐỀ: Bài báo khoa học 2026\n- Ý chính 1\n- Ý chính 2\n- Ý chính 3")):
             body = run_async(content_routes.extract_content(ContentExtractionRequest(url="https://vnexpress.net/khoa-hoc.html", gemini_api_key="k")))
             assert body["content_type"] == "article" and body["title"] == "Bài báo khoa học 2026"
         return "POST /api/extract-content: 200 OK trả về đầy đủ ContentExtractionResponse"
@@ -1300,7 +1271,7 @@ def run_suite_7_e2e_routes() -> None:
     def tc_e2e_05() -> str:
         sample_html = "<html><body><article><p>" + ("Phân tích chuyên sâu về kinh tế số tại Việt Nam. " * 12) + "</p></article></body></html>"
         with patch("app.services.extractors.content_extractor.fetch_jina_markdown", new=AsyncMock(return_value=None)), \
-             patch("app.services.summarizers.article_summarizer.call_gemini_async", new=AsyncMock(return_value="TIÊU ĐỀ: Kinh tế số Việt Nam\n- Tăng trưởng mạnh\n- Đầu tư hạ tầng\n- Chuyển đổi số")):
+             patch("app.services.summarizers.article_summarizer.call_llm_async", new=AsyncMock(return_value="TIÊU ĐỀ: Kinh tế số Việt Nam\n- Tăng trưởng mạnh\n- Đầu tư hạ tầng\n- Chuyển đổi số")):
             r_ok = run_async(content_routes.extract_content_from_html(HtmlContentExtractionRequest(url="https://tuoitre.vn/kinh-te.htm", html=sample_html, page_title="Kinh tế", gemini_api_key="k")))
             assert r_ok["title"] == "Kinh tế số Việt Nam"
 
@@ -1316,7 +1287,7 @@ def run_suite_7_e2e_routes() -> None:
 
     def tc_e2e_06() -> str:
         prod_html = '<html><head><script type="application/ld+json">{"@type":"Product","name":"Sony WH-1000XM5","brand":"Sony","offers":{"price":6990000,"priceCurrency":"VND"}}</script></head><body></body></html>'
-        with patch("app.services.summarizers.product_summarizer.call_gemini_async", new=AsyncMock(return_value="TÊN SẢN PHẨM: Tai nghe chống ồn Sony WH-1000XM5\n- Chống ồn chủ động\n- Pin 30 giờ")):
+        with patch("app.services.summarizers.product_summarizer.call_llm_async", new=AsyncMock(return_value="TÊN SẢN PHẨM: Tai nghe chống ồn Sony WH-1000XM5\n- Chống ồn chủ động\n- Pin 30 giờ")):
             data = run_async(content_routes.extract_product(ProductExtractionRequest(url="https://cellphones.com.vn/sony-xm5.html", html=prod_html, gemini_api_key="k")))
             assert data["name"] == "Sony WH-1000XM5" and data["price_display"] == "₫6990000" and "- Chống ồn chủ động" in data["summary"]
         return "POST /api/extract-product: 200 OK trả về đúng ProductExtractionResponse"
@@ -1324,7 +1295,7 @@ def run_suite_7_e2e_routes() -> None:
     record_test("TC-E2E-06", "Suite 7: E2E HTTP Routes", "FR3.2", "POST /api/extract-product trích xuất trực tiếp sản phẩm", tc_e2e_06)
 
     def tc_e2e_07() -> str:
-        with patch("app.services.summarizers.video_summarizer.call_gemini_async", new=AsyncMock(return_value="TÊN VIDEO: Đánh giá nhanh\n- Điểm 1\n- Điểm 2")):
+        with patch("app.services.summarizers.video_summarizer.call_llm_async", new=AsyncMock(return_value="TÊN VIDEO: Đánh giá nhanh\n- Điểm 1\n- Điểm 2")):
             body = run_async(content_routes.summarize_from_metadata(VideoMetadataRequest(url="https://youtube.com/watch?v=dQw4w9WgXcQ", title="Review", description="Ngắn", gemini_api_key="k")))
             assert body["is_prediction"] is True and "giật gân" in body["warning"]
         return "POST /api/summarize-from-metadata: 200 OK kèm cảnh báo dự đoán clickbait"
@@ -1345,7 +1316,7 @@ def run_suite_7_e2e_routes() -> None:
             "- HLV Kim Sang-sik gọi bổ sung Hà Châu Phi thay cho Nguyễn Thái Sơn.\n"
             "- Đội tuyển U22 Việt Nam hội quân chuẩn bị cho vòng loại U23 châu Á 2026."
         )
-        with patch("app.services.summarizers.article_summarizer.call_gemini_async", new=AsyncMock(return_value=llm_resp)):
+        with patch("app.services.summarizers.article_summarizer.call_llm_async", new=AsyncMock(return_value=llm_resp)):
             req = HtmlContentExtractionRequest(
                 url="http://127.0.0.1:8000/test-pages/doi-tuyen-ha-chau-phi.html",
                 html=clickbait_html,
@@ -1406,9 +1377,7 @@ def run_suite_7_e2e_routes() -> None:
     record_test("TC-E2E-10", "Suite 7: E2E HTTP Routes", "Security / CORS", "Kiểm tra CORS Regex cho phép Chrome Extension & chặn Origin lạ", tc_e2e_10)
 
 
-# ============================================================================
 # SUITE 8 (TÙY CHỌN --live): KIỂM THỬ API ĐÁM MÂY THỰC TẾ TỪ .env
-# ============================================================================
 
 def run_suite_8_live_apis() -> None:
     print_banner("SUITE 8 (LIVE MODE): KIỂM THỬ TRỰC TIẾP EXTERNAL CLOUD APIs TỪ .env")
@@ -1426,26 +1395,24 @@ def run_suite_8_live_apis() -> None:
     record_test("TC-LIVE-01", "Suite 8: Live Cloud APIs", "FR2.1 Live", "Gọi trực tiếp Google Safe Browsing API v4 thật", tc_live_01)
 
     def tc_live_02() -> str:
-        if not settings.gemini.api_key:
+        if not settings.llm.api_key:
             return "Bỏ qua (chưa cấu hình GEMINI_API_KEY trong .env)"
         t0 = time.perf_counter_ns()
         res = run_async(
             summarize_article(
                 title="HoverAI ra mắt phiên bản 2.0",
                 text="HoverAI tích hợp kiểm tra an toàn liên kết, tóm tắt bài báo, sản phẩm, video và hỏi đáp ngữ cảnh RAG cục bộ với ChromaDB.",
-                api_key=settings.gemini.api_key,
+                api_key=settings.llm.api_key,
             )
         )
         ms = (time.perf_counter_ns() - t0) / 1e6
         assert res is not None and (res.get("title_vi") or res.get("summary"))
-        return f"Google Gemini API ({settings.gemini.model}) phản hồi trong {ms:.1f} ms: title_vi='{res.get('title_vi')}'"
+        return f"Google Gemini API ({settings.llm.model}) phản hồi trong {ms:.1f} ms: title_vi='{res.get('title_vi')}'"
 
     record_test("TC-LIVE-02", "Suite 8: Live Cloud APIs", "FR3.1 Live", "Gọi trực tiếp Google Gemini API thật để tóm tắt bài viết", tc_live_02)
 
 
-# ============================================================================
 # ĐO KIỂM HIỆU NĂNG (PERFORMANCE BENCHMARKS BM-01 -> BM-10)
-# ============================================================================
 
 def compute_stats(samples: List[float], unit: str = "ms") -> Dict[str, Any]:
     sorted_s = sorted(samples)
@@ -1754,9 +1721,7 @@ def run_benchmarks() -> None:
     )
 
 
-# ============================================================================
 # TỰ ĐỘNG CẬP NHẬT BÁO CÁO VÀO TEST_AND_BENCHMARK.MD
-# ============================================================================
 
 def update_markdown_report(total_elapsed_s: float) -> None:
     if not REPORT_MD_PATH.exists():
@@ -1774,7 +1739,7 @@ def update_markdown_report(total_elapsed_s: float) -> None:
 
     test_rows = []
     for t in test_results:
-        badge = "✅ PASS" if t["status"] == "PASS" else "❌ FAIL"
+        badge = "PASS" if t["status"] == "PASS" else "FAIL"
         safe_detail = str(t["detail"]).replace("|", "\\|")
         test_rows.append(
             f"| `{t['id']}` | {t['suite']} | `{t['req']}` | {t['name']} | **{badge}** | `{t['duration_ms']:.2f} ms` | {safe_detail} |"
@@ -1821,7 +1786,7 @@ def update_markdown_report(total_elapsed_s: float) -> None:
     results_md = f"""## 5. Kết quả Thực thi Kiểm thử (Test Execution Results)
 
 > **Thời điểm chạy gần nhất:** `{now_str}`
-> **Lệnh thực thi:** `.\\venv\\Scripts\\python.exe run_test_and_benchmark.py`
+> **Lệnh thực thi:** `.\\backend\\venv\\Scripts\\python.exe benchmarks\\run_test_and_benchmark.py`
 > **Tổng kết:** **{passed}/{len(test_results)} PASS** (`{failed} FAIL`) — Tổng thời gian chạy: `{total_elapsed_s:.2f}s`
 
 | Mã Test | Bộ Kiểm thử (Suite) | Yêu cầu / Quy tắc | Tên Kịch bản | Trạng thái | Thời gian | Chi tiết Kết quả Thực tế |
@@ -1859,14 +1824,14 @@ def update_markdown_report(total_elapsed_s: float) -> None:
 
 ### 7.2 Hướng dẫn Chạy lại Kiểm thử & Benchmark trên CMD
 
-Bạn có thể chạy lại toàn bộ kịch bản kiểm thử và benchmark bất kỳ lúc nào từ thư mục gốc `c:\\Users\\AMIN\\HoverAI`:
+Bạn có thể chạy lại toàn bộ kịch bản kiểm thử và benchmark bất kỳ lúc nào từ thư mục gốc `HoverAI/`:
 
 ```powershell
-# Chạy đầy đủ 7 Suite kiểm thử (41 test cases) + 10 bài Benchmark hiệu năng
-.\\venv\\Scripts\\python.exe run_test_and_benchmark.py
+# Chạy đầy đủ 7 Suite kiểm thử (52 test cases) + 10 bài Benchmark hiệu năng
+.\\backend\\venv\\Scripts\\python.exe benchmarks\\run_test_and_benchmark.py
 
 # Chạy kèm Suite 8 (gọi trực tiếp Google Safe Browsing & Gemini API thật từ file .env)
-.\\venv\\Scripts\\python.exe run_test_and_benchmark.py --live
+.\\backend\\venv\\Scripts\\python.exe benchmarks\\run_test_and_benchmark.py --live
 ```
 """
 
@@ -1883,11 +1848,11 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    print_banner("HOVERAI — HỆ THỐNG KIỂM THỬ TỰ ĐỘNG & ĐO KIỂM HIỆU NĂNG (FULL 5 MODULES)")
+    print_banner("HOVERAI — KIỂM THỬ TỰ ĐỘNG & ĐO HIỆU NĂNG HỆ THỐNG")
     print(f"  Thời gian bắt đầu : {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
     print(f"  Hệ điều hành      : {platform.system()} {platform.release()} ({platform.machine()})")
     print(f"  Phiên bản Python  : {platform.python_version()}")
-    print(f"  Loopback Socket   : {'Sẵn sàng (Native Asyncio Mode)' if HAS_LOOPBACK_SOCKET else 'Giới hạn (Sandbox Sync-Stepper Mode)'}")
+    print(f"  Loopback Socket   : {'Sẵn sàng (asyncio)' if HAS_LOOPBACK_SOCKET else 'Chế độ đồng bộ (offline)'}")
 
     t_start = time.perf_counter()
     try:

@@ -7,12 +7,11 @@ class ProductExtractionRequest(BaseModel):
     url: HttpUrl
     html: Optional[str] = Field(default=None, max_length=settings.extraction.max_html_bytes)
     gemini_api_key: Optional[str] = Field(default=None, max_length=settings.extraction.api_key_max_chars)
-    llm_provider: Optional[str] = Field(default=None, max_length=settings.gemini.provider_max_chars)
-    llm_model: Optional[str] = Field(default=None, max_length=settings.gemini.model_name_max_chars)
-    llm_base_url: Optional[str] = Field(default=None, max_length=settings.gemini.base_url_max_chars)
+    llm_provider: Optional[str] = Field(default=None, max_length=settings.llm.provider_max_chars)
+    llm_model: Optional[str] = Field(default=None, max_length=settings.llm.model_name_max_chars)
+    llm_base_url: Optional[str] = Field(default=None, max_length=settings.llm.base_url_max_chars)
 
 class ProductExtractionResponse(BaseModel):
-    """FR3.2: kết quả trích xuất sản phẩm với các trường chuyên biệt."""
     url: HttpUrl
     content_type: str = "product"
     name: Optional[str] = None

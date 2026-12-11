@@ -1,5 +1,3 @@
-"""Gemini prompts and headline manipulation heuristics for article summarization."""
-
 import re
 from typing import Optional
 
@@ -93,7 +91,6 @@ _SENSATIONAL_HEADLINE_TERMS = (
 
 
 def _detect_name_truncation_concept_swap(title: str, text: str) -> Optional[str]:
-    """Phát hiện thủ thuật cắt họ của tên riêng để đánh tráo khái niệm trên tiêu đề."""
     if not title or not text:
         return None
 
@@ -132,7 +129,6 @@ def _detect_name_truncation_concept_swap(title: str, text: str) -> Optional[str]
 
 
 def detect_headline_manipulation(title: str, text: str) -> Optional[str]:
-    """Nhận diện dấu hiệu tiêu đề giật tít, đánh tráo khái niệm hoặc mâu thuẫn với nội dung."""
     clean_title = (title or "").strip()
     clean_text = (text or "").strip()
     if not clean_title or not clean_text:
@@ -162,7 +158,6 @@ def detect_headline_manipulation(title: str, text: str) -> Optional[str]:
 
 
 def build_article_summary_prompt(title: str, text: str) -> str:
-    """Build the prompt for a Vietnamese article title, clickbait check, and summary."""
     article_text = text[:settings.extraction.summary_max_chars]
     manipulation_hint = detect_headline_manipulation(title, article_text)
     hint_section = (

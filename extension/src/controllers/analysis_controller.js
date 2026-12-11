@@ -29,8 +29,6 @@ function analyzeHoveredLink(target, mouseEvent) {
             if (analysisId !== analysisSequence) return;
             showSecurityResult(securityResult);
 
-            // Nếu URL bị phát hiện có mã độc (MALWARE/SOCIAL_ENGINEERING) hoặc giả mạo (Phishing),
-            // dừng ngay không tải nội dung trang đích để bảo vệ người dùng và tránh lỗi 502.
             if (isUnsafeSecurityResult(securityResult)) {
                 showBlockedUnsafeContent(securityResult);
                 persistAnalysisSession(
@@ -54,7 +52,7 @@ function analyzeHoveredLink(target, mouseEvent) {
                     if (content?.url) currentLinkData.href = content.url;
                     showContentResult(content);
                     persistAnalysisSession(content, securityResult);
-                    indexDocumentForRag(content); // FR4.1: auto-index for RAG Q&A
+                    indexDocumentForRag(content);
                     enrichShopeeResultIfNeeded(content, securityResult, analysisId);
                 })
                 .catch((contentError) => {
@@ -145,7 +143,7 @@ function analyzeCurrentPage() {
                     null,
                     { href: result.url || safePageUrl, text: document.title },
                 );
-                indexDocumentForRag(result); // FR4.1: auto-index for RAG Q&A
+                indexDocumentForRag(result);
                 enrichShopeeResultIfNeeded(result, null, analysisId);
             }
         })
